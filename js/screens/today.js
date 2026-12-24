@@ -1,12 +1,13 @@
 // Today: the daily check-in
 import { route, frame, go } from '../app.js';
 import {
-  esc, icon, avatar, toast, on, sheet, confirmBox, today, addDays, daysBetween, fmtLong, fmtDay, greeting, sevClass, SEV_WORDS, sevColour,
+  esc, icon, avatar, toast, on, sheet, confirmBox, today, addDays, daysBetween, parseDay, fmtLong, fmtDay, greeting, sevClass, SEV_WORDS, sevColour,
   ring, loadingHtml, fmtClock, hoursText, round1, sleepHours,
 } from '../util.js';
 import {
   state, member, subject, loggable, amParent, isAdultPrivate, rows, insert, upsert, upsertSleep, update, remove, shareDefault, dueTimes, updateMember,
 } from '../store.js';
+import { routineCard } from './routine.js';
 import { regionAt, suggestParts } from '../body.js';
 
 const TREND = {
@@ -25,6 +26,7 @@ let view = null;   // 'list' or 'body', remembered per person
 let side = 'front';
 
 async function load(sid, t) {
+  const routineReady = routineCard().catch(() => ''); // the household checklist, never a reason to hold up the check-in
   const [symptoms, meds, doses, sleep, weights, period, endo] = await Promise.all([
     rows('symptoms', (q) => q.eq('member_id', sid).lte('started_on', t).or(`ended_on.is.null,ended_on.gte.${t}`).order('started_on')),
     rows('medications', (q) => q.eq('member_id', sid).eq('active', true).order('created_at')),
@@ -39,7 +41,7 @@ async function load(sid, t) {
     .order('night_of', { ascending: false }).limit(1)).then((r) => r[0] || null).catch(() => null);
   const ids = symptoms.map((s) => s.id);
   const checks = ids.length ? await rows('symptom_checks', (q) => q.in('symptom_id', ids).order('day')) : [];
-  return { symptoms, checks, meds, doses, sleep: sleep[0] || null, lastTimes, weights, period: period[0] || null, endo: endo[0] || null };
+  return { symptoms, checks, meds, doses, sleep: sleep[0] || null, lastTimes, weights, period: period[0] || null, endo: endo[0] || null, routine: await routineReady };
 }
 
 // latest severity before (or on) a day
@@ -100,8 +102,9 @@ function draw(el, s, t, d) {
   const left = items.length - done;
   const title = left === 0 ? 'All done for today!' : done === 0 ? 'Let\'s check in' : left <= 2 ? 'Nearly there!' : 'Good start';
   const sub = left === 0 ? 'Thanks. See you tomorrow.' : `${left} quick thing${left > 1 ? 's' : ''} left today`;
-  const adult = isAdultPrivate(s);
+  const adult = isAdultPrivate(s), monday = parseDay(t).getDay() === 1;
   el.innerHTML = frame({ heroH: 300, tabs: 'today', body: `${header(s, t)}
+    ${monday ? d.routine : ''}
     <div class="card mt16"><div class="row" style="gap:18px">${ring(done, items.length)}
       <div class="grow"><div class="h2">${title}</div><div class="muted small mt4" style="font-size:14px">${sub}</div>
       <div class="chips mt8">${items.map(([n, ok]) => `<span class="chip" ${ok ? 'style="color:var(--better)"' : ''}>${ok ? icon('check') : ''}${n}</span>`).join('')}</div></div></div></div>
@@ -117,6 +120,7 @@ function draw(el, s, t, d) {
     ${sleepCard(s, d, adult)}
     ${s.weight_on ? weightCard(s, d, t, adult) : ''}
     ${trackerCards(s, d)}
+    ${monday ? '' : d.routine}
     <p class="center muted small mt16">${icon('check')} Everything saves as you go</p>
   ` });
   wire(el, s, t, d);

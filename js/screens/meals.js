@@ -12,6 +12,9 @@ export const household = () => state.family?.household || Math.max(1, state.memb
 const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 const often = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
+// Open the menu, recipes or shopping list on a chosen week
+export function showWeek(w, s) { week = w; swapping = null; if (s) slot = s; }
+
 // ---------- loading ----------
 let D = { items: [], own: [], favs: new Set() };
 async function load() {
@@ -39,6 +42,21 @@ function head(which, count) {
 }
 const nav = { wk: (b) => { week = addDays(wk(), +b.dataset.d); redo(); }, tab: (b) => { swapping = null; go(b.dataset.r); } };
 const shell = (which, body, count) => frame({ heroH: 250, tabs: 'meals', body: head(which, count) + body });
+
+// What has been planned and bought for a week, for the Monday checklist
+export async function weekSummary(w) {
+  const [items, own, marks, extras] = await Promise.all([
+    rows('meal_items', (q) => q.eq('week_start', w)), rows('family_recipes'), rows('shopping_marks', (q) => q.eq('week_start', w)), rows('shopping_extras', (q) => q.eq('week_start', w)),
+  ]);
+  const find = (id) => { const r = own.find((x) => `own:${x.id}` === id); return r ? r.data : RECIPES.find((x) => x.id === id); };
+  const slotOf = (i) => find(i.recipe_id)?.slot || 'dinner';
+  const n = (s) => items.filter((i) => !i.alt_of && slotOf(i) === s).length;
+  const needed = [...shoppingTotals(items, find).values()].map((t) => {
+    const m = marks.find((x) => x.key === t.key);
+    return { off: m?.hidden || m?.have, got: m?.ticked_q != null && (t.ing.unit === 'taste' || ['done', 'less'].includes(tickState(t.q, +m.ticked_q))) };
+  }).filter((x) => !x.off).concat(extras.filter((x) => !x.cleared || !x.ticked).map((x) => ({ got: x.ticked })));
+  return { breakfast: n('breakfast'), lunch: n('lunch'), dinner: n('dinner'), familiar: items.filter((i) => i.alt_of || slotOf(i) === 'familiar').length, total: needed.length, left: needed.filter((x) => !x.got).length };
+}
 
 // =====================================================================
 // This week's menu

@@ -35,7 +35,7 @@ async function catchUp(s, p, sessions) {
   news.forEach((x) => (x.exercises || []).filter((e) => e.sets).forEach((e) => { ex[e.id] = { ...ex[e.id], ...(e.kg != null ? { kg: e.kg } : {}), ...(e.tube ? { tube: e.tube } : {}) }; }));
   await saveProfile(p, { ex, start_date: p.start_date || sessions[0].day }).catch(() => {});
 }
-const safety = `<div class="warn mt16"><div><b>Stop and get medical help straight away</b> if back pain comes with new trouble controlling your bladder or bowel, numbness around your bottom or inner thighs, or sudden weakness or numbness in your legs. Call 000.
+export const safety = `<div class="warn mt16"><div><b>Stop and get medical help straight away</b> if back pain comes with new trouble controlling your bladder or bowel, numbness around your bottom or inner thighs, or sudden weakness or numbness in your legs. Call 000.
   <a href="https://www.healthdirect.gov.au/back-pain" target="_blank" rel="noopener" style="text-decoration:underline">About back pain</a></div></div>`;
 
 // =====================================================================

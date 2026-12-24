@@ -236,7 +236,7 @@ async function start() {
   await Promise.all([
     import('./screens/today.js'), import('./screens/history.js'), import('./screens/family.js'),
     import('./screens/report.js'), import('./screens/settings.js'), import('./screens/trackers.js'),
-    import('./screens/workouts.js'), import('./screens/meals.js'),
+    import('./screens/workouts.js'), import('./screens/meals.js'), import('./screens/routine.js'),
   ]);
   try { if (await sb.auth.getSession().then((r) => r.data.session)) await loadFamily(); } catch (e) { console.warn(e); }
   if (state.me) applyLook();
