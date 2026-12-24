@@ -1,5 +1,5 @@
 // History: one person's symptoms, sleep, medicines and weight over time
-import { route, frame } from '../app.js';
+import { route, frame, fullTabs } from '../app.js';
 import { esc, icon, avatar, on, today, addDays, fmtDay, avg, hoursText, loadingHtml, avgClock, fmtClock, round1, sevClass, daysBetween } from '../util.js';
 import { state, member, subject, rows, dueTimes, isAdultPrivate } from '../store.js';
 import { lineChart, barChart } from '../charts.js';
@@ -38,7 +38,7 @@ route('history', async (el, _a, alive) => {
   const p = member(personId) || subject();
   personId = p.id;
   const to = today(), from = addDays(to, -(range - 1));
-  const head = `<div class="on-hero"><div class="h1">History</div>
+  const head = `<div class="on-hero"><div class="row between"><div class="h1">History</div>${fullTabs() ? `<a class="chip glass-chip" style="height:42px" href="#/report">${icon('file')} Doctor report</a>` : ''}</div>
     <div class="logfor">${state.members.map((m) => `<button data-act="person" data-id="${m.id}" aria-label="${esc(m.display_name)}">${avatar(m, 40, m.id === p.id ? 'sel' : '')}</button>`).join('')}</div>
     <div class="row between mt8"><div class="h2">${esc(p.display_name)}</div></div></div>
     <div class="seg mt16">${[[14, '2 weeks'], [30, 'Month'], [90, '3 months']].map(([n, l]) => `<button data-act="range" data-n="${n}" class="${range === n ? 'on' : ''}">${l}</button>`).join('')}</div>`;
