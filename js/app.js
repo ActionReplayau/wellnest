@@ -20,7 +20,7 @@ darkQuery.addEventListener?.('change', () => applyLook());
 // ---------- the page frame ----------
 export function frame({ hero = '', heroH = 0, body = '', tabs = null, heroAttr = '' }) {
   const tabbar = tabs ? `<nav class="tabbar">${[
-    ['today', 'sun', 'Today'], ['history', 'chart', 'History'], ['family', 'users', 'Family'], ['report', 'file', 'Report'],
+    ['today', 'sun', 'Today'], ...(state.me?.workouts_on ? [['workouts', 'dumbbell', 'Move']] : []), ['history', 'chart', 'History'], ['family', 'users', 'Family'], ['report', 'file', 'Report'],
   ].map(([r, ic, label]) => `<a class="tab ${tabs === r ? 'on' : ''}" href="#/${r}"><div class="ic">${icon(ic)}</div>${label}</a>`).join('')}</nav>` : '';
   return `${heroH ? `<div class="hero" ${heroAttr} style="--hero-h:${heroH}px"></div>` : ''}
     <div class="scr ${tabs ? '' : 'notabs'}">${hero}${body}</div>${tabbar}`;
@@ -30,8 +30,13 @@ export function backBar(title, to = 'today', onHero = true) {
     ${title ? `<div class="h2">${esc(title)}</div>` : ''}</div>`;
 }
 
+// While a workout is running, a stray swipe back or an app update must not interrupt it
+let busy = false, updateWaiting = false;
+export function setBusy(v) { busy = v; if (!v && updateWaiting) location.reload(); }
+
 let renderId = 0;
 export async function render() {
+  if (busy) { if (location.hash !== '#/workout') location.hash = '#/workout'; return; }
   const id = ++renderId;
   const [name, ...args] = (location.hash.replace(/^#\/?/, '') || 'today').split('/');
   const signedIn = !!state.me;
@@ -229,6 +234,7 @@ async function start() {
   await Promise.all([
     import('./screens/today.js'), import('./screens/history.js'), import('./screens/family.js'),
     import('./screens/report.js'), import('./screens/settings.js'), import('./screens/trackers.js'),
+    import('./screens/workouts.js'),
   ]);
   try { if (await sb.auth.getSession().then((r) => r.data.session)) await loadFamily(); } catch (e) { console.warn(e); }
   if (state.me) applyLook();
@@ -241,7 +247,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     reg.update().catch(() => {});
     // when a newer version is ready, reload once so everyone gets it
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (window.__wnReloaded) return; window.__wnReloaded = true; location.reload();
+      if (window.__wnReloaded) return; window.__wnReloaded = true;
+      if (busy) updateWaiting = true; else location.reload();
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});

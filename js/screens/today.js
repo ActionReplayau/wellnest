@@ -270,6 +270,7 @@ function trackerCards(s, d) {
   if (s.period_on && !s.uterus_removed) cards.push(['period', 't-pink', 'flower', 'Period tracker', d.period ? `Today: ${d.period.flow || 'logged'}` : 'Tap to log today']);
   if (s.endo_on) cards.push(['endo', 't-rose', 'pulse', 'Endo tracker', d.endo ? `Pelvic pain today: ${d.endo.pelvic_pain ?? '–'}/10` : 'Tap to log today']);
   if (s.eyes_on) cards.push(['eyes', 't-teal', 'eye', 'Eye care', 'Drops and eye pressure']);
+  if (s.workouts_on) cards.push(['workouts', 't-green', 'dumbbell', 'Workouts', 'Today\'s plan and guided sessions']);
   if (!cards.length) return '';
   return `<div class="section-label">My trackers</div><div class="card">${cards.map(([r, tile, ic, name, sub]) =>
     `<a class="list-row" href="#/${r}"><div class="icon-tile ${tile}">${icon(ic)}</div><div class="grow"><b>${name}</b><span>${esc(sub)}</span></div><span class="chev">${icon('right')}</span></a>`).join('')}</div>`;
