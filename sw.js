@@ -4,7 +4,7 @@ const VERSION = 'wellnest-v9';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/design.css', 'css/app.css', 'css/workouts.css', 'css/meals.css', 'css/routine.css',
   'js/app.js', 'js/config.js', 'js/util.js', 'js/store.js', 'js/body.js', 'js/charts.js', 'js/cycle.js', 'js/hormones.js', 'js/csv.js',
-  'js/workout-plan.js', 'js/workout-engine.js', 'js/workout-art.js',
+  'js/workout-plan.js', 'js/milestones.js', 'js/workout-engine.js', 'js/workout-art.js',
   'js/screens/today.js', 'js/screens/history.js', 'js/screens/family.js', 'js/screens/report.js',
   'js/screens/settings.js', 'js/screens/trackers.js', 'js/screens/workouts.js', 'js/screens/meals.js', 'js/recipes.js', 'js/screens/routine.js', 'js/reviews.js', 'js/lib/supabase.js', 'js/lib/fflate.js',
   'img/body.png', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png',

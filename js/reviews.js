@@ -53,6 +53,14 @@ export function changes(now, then) {
   out.up.sort((x, y) => y.by - x.by); out.down.sort((x, y) => y.by - x.by);
   return out;
 }
+// The one-page summary for a GP or physio: health questions only, the starting point plus the five latest reviews
+const NOT_HEALTH = ['clothes', 'meals'];
+export function clinicTable(reviews) {
+  const all = inOrder(reviews), cols = all.length > 6 ? [all[0], ...all.slice(-5)] : all;
+  const rows = QUESTIONS.filter(([k]) => !NOT_HEALTH.includes(k) && cols.some((r) => r.ratings[k])).map(([k, , lo, hi]) => ({ k, name: SHORT[k], lo, hi, scores: cols.map((r) => r.ratings[k] || null) }));
+  const notes = cols.map((r) => ({ week: r.week, list: QUESTIONS.filter(([k]) => !NOT_HEALTH.includes(k) && r.notes?.[k]).map(([k]) => ({ name: SHORT[k], text: r.notes[k] })) })).filter((n) => n.list.length);
+  return { cols, rows, notes };
+}
 const inOrder = (reviews) => [...reviews].sort((a, b) => a.week - b.week);
 // The latest review against the one before it
 export function sinceLast(reviews) { const r = inOrder(reviews); return r.length > 1 ? changes(r[r.length - 1], r[r.length - 2]) : null; }

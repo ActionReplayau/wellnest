@@ -1,8 +1,8 @@
 // The Monday checklist, and each adult's own four-week wellbeing reviews
 import { route, frame, backBar, go } from '../app.js';
-import { esc, icon, toast, on, sheet, confirmBox, today, addDays, parseDay, fmtDay, loadingHtml } from '../util.js';
+import { esc, icon, toast, ageOn, on, sheet, confirmBox, today, addDays, parseDay, fmtDay, loadingHtml } from '../util.js';
 import { sb, state, amParent, rows, upsert, update, remove, updateMember, errText } from '../store.js';
-import { QUESTIONS, reviewName, nextReview, compared, sinceLast, longLook } from '../reviews.js';
+import { QUESTIONS, reviewName, nextReview, compared, sinceLast, longLook, clinicTable } from '../reviews.js';
 import { weekSummary, showWeek } from './meals.js';
 import { safety } from './workouts.js';
 
@@ -122,8 +122,48 @@ route('reviews', async (el, _a, alive) => {
     ${recent ? summary(recent, 'Since your last review', `${reviewName(recent.now.week)} compared with ${recent.then.week ? reviewName(recent.then.week).toLowerCase() : 'your starting point'}.`) : ''}
     ${list.length > 1 && asked.length ? `<div class="section-label">Then and now</div><div class="card">${asked.map(([k, q, , hi]) => { const words = compared(last.ratings[k], base?.ratings[k]); return `<div class="cmp"><b>${esc(q)}</b><span>${last.ratings[k] ? `${last.ratings[k]} out of 5 in the latest review${words ? `. ${words}.` : '.'}` : 'Not answered in the latest review.'}</span>${dots(k)}</div>`; }).join('')}
       <p class="muted small mt12" style="line-height:1.5">Higher on the chart is always more comfortable. Ups and downs are normal, and a lower score isn't a failure.</p></div>` : ''}
-    ${list.length ? `<div class="section-label">My reviews</div><div class="card">${[...list].reverse().map((r) => `<a class="list-row" href="#/review/${r.week}"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>${reviewName(r.week)}</b><span>${fmtDay(r.day, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="chev">${icon('right')}</span></a>`).join('')}</div>` : ''}` });
+    ${list.length ? `<a class="btn ghost mt16" href="#/review-summary">${icon('file')} Summary for my GP or physio</a><div class="section-label">My reviews</div><div class="card">${[...list].reverse().map((r) => `<a class="list-row" href="#/review/${r.week}"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>${reviewName(r.week)}</b><span>${fmtDay(r.day, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="chev">${icon('right')}</span></a>`).join('')}</div>` : ''}` });
   on(el, {});
+});
+
+// A one-page summary to show a GP or physio. It only leaves the phone if its owner prints or shares it.
+let withNotes = false;
+route('review-summary', async (el, _a, alive) => {
+  if (!routineOn()) return go('today');
+  withNotes = false; // notes are left out every time unless asked for
+  const me = state.me, head = `${backBar('', 'reviews')}<div class="on-hero"><div class="eyebrow">${icon('lock')} Private unless you share it</div><div class="h1 mt4">GP or physio summary</div></div>`;
+  el.innerHTML = frame({ heroH: 220, tabs: 'today', body: head + loadingHtml });
+  const list = await myReviews(); if (!alive()) return;
+  if (!list.length) return go('reviews');
+  const t = clinicTable(list), short = (r) => (r.week === 0 ? 'Start' : `Wk ${r.week}`), date = (d) => fmtDay(d, { day: 'numeric', month: 'long', year: 'numeric' });
+  const age = ageOn(me.birthday), who = `${me.display_name}${age != null ? `, ${age}` : ''}`;
+  const span = t.cols.length > 1 ? `${date(t.cols[0].day)} to ${date(t.cols[t.cols.length - 1].day)}` : date(t.cols[0].day);
+  const scale = 'Self-rated from 1 to 5. A higher score is always better, including for back comfort, where 5 means no pain.';
+  const text = () => [`Wellbeing summary: ${who}`, span, '', ...t.rows.map((r) => `${r.name}: ${r.scores.map((v, i) => `${short(t.cols[i])} ${v ?? 'not answered'}`).join(', ')}`), '',
+    ...(withNotes ? t.notes.flatMap((n) => [`Notes, ${reviewName(n.week).toLowerCase()}`, ...n.list.map((x) => `- ${x.name}: ${x.text}`), '']) : []), scale].join('\n');
+  const draw = () => {
+    el.innerHTML = frame({ heroH: 220, tabs: 'today', body: `${head}
+      <div class="paper mt16" id="paper"><div class="pname">Wellbeing summary · ${esc(who)}</div><div class="pdate">${span}</div>
+        ${t.rows.length ? `<table class="scores"><thead><tr><th scope="col"><span class="vh">Area</span></th>${t.cols.map((r) => `<th scope="col">${short(r)}<small>${fmtDay(r.day)}</small></th>`).join('')}</tr></thead>
+        <tbody>${t.rows.map((r) => `<tr><th scope="row">${esc(r.name)}</th>${r.scores.map((v) => `<td>${v ? `<i class="s${v}">${v}</i>` : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="mt12">No ratings yet.</p>'}
+        ${withNotes ? t.notes.map((n) => `<h4>Notes, ${reviewName(n.week).toLowerCase()}</h4><ul>${n.list.map((x) => `<li><b>${esc(x.name)}:</b> ${esc(x.text)}</li>`).join('')}</ul>`).join('') : ''}
+        <p style="margin-top:14px;color:#6b6788">${scale} Made with Wellnest on ${date(today())}.</p></div>
+      ${t.notes.length ? `<div class="card"><div class="trk"><div class="grow"><b>Include my notes</b><span>Read them on the page above before you share it</span></div><button class="toggle ${withNotes ? 'on' : ''}" data-act="notes" aria-pressed="${withNotes}" aria-label="Include my notes"></button></div></div>` : ''}
+      <button class="btn mt16" data-act="print">${icon('printer')} Print or save PDF</button>
+      <button class="btn ghost mt12" data-act="share">${icon('share')} Share as text</button>
+      <p class="muted small mt12" style="line-height:1.5">Nobody else can open this page. Your answers about meals and clothing are left out.</p>` });
+  };
+  draw();
+  on(el, {
+    notes: () => { withNotes = !withNotes; const y = window.scrollY; draw(); window.scrollTo(0, y); },
+    print: () => window.print(),
+    share: async () => {
+      try {
+        if (navigator.share) await navigator.share({ title: 'Wellbeing summary', text: text() });
+        else { await navigator.clipboard.writeText(text()); toast('Copied. Paste it into an email or message.'); }
+      } catch { /* cancelled */ }
+    },
+  });
 });
 
 route('review', async (el, arg, alive) => {
