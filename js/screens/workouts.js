@@ -8,7 +8,8 @@ import {
   EXERCISES, EQUIPMENT, KIND, TUBES, WEIGHTS, MAX_PEOPLE, DEFAULT_WEEK, stageFor, info, targetText, buildCircuit, buildWalk, totalSeconds, equipmentFor,
 } from '../workout-plan.js';
 import { loadVoice, loadName, nameClip, Voice, Awake, Runner } from '../workout-engine.js';
-import { milestones, earned, nextUp, newlyEarned } from '../milestones.js';
+import { earned, toCome, nextUp } from '../milestones.js';
+import { badgesOf, badgesFor, celebrate, medal } from '../badges.js';
 import { figure, beforeAfter } from '../workout-art.js';
 
 const redo = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -39,22 +40,6 @@ async function catchUp(s, p, sessions) {
 export const safety = `<div class="warn mt16"><div><b>Stop and get medical help straight away</b> if back pain comes with new trouble controlling your bladder or bowel, numbness around your bottom or inner thighs, or sudden weakness or numbness in your legs. Call 000.
   <a href="https://www.healthdirect.gov.au/back-pain" target="_blank" rel="noopener" style="text-decoration:underline">About back pain</a></div></div>`;
 
-// Congratulations for any badge this session brought. Only for people whose whole history I can see,
-// so nobody's private workouts are guessed at. Never gets in the way of saving.
-async function celebrate(m, groupId) {
-  if (!mayEdit(m)) return;
-  const list = await rows('workout_sessions', (q) => q.eq('member_id', m.id)).catch(() => []);
-  const fresh = newlyEarned(list, groupId, today());
-  if (!fresh.length) return;
-  await new Promise((done) => {
-    sheet(`<div class="cheer"><div class="confetti" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
-      <div class="h1">Congratulations, ${esc(m.display_name)}!</div><p class="lead mt4">${fresh.length > 1 ? `You've earned ${fresh.length} badges.` : 'You\'ve earned a badge.'}</p>
-      <div class="medals mt16">${fresh.map((b) => medal(b)).join('')}</div>
-      <button class="btn mt20" data-close>Thanks!</button></div>`, { onClose: done });
-  });
-}
-const medal = (b, day) => `<div class="medal"><div class="disc" aria-hidden="true">${b.art}</div><b>${b.name}</b><span>${day ? fmtDay(b.day, { day: 'numeric', month: 'short', year: 'numeric' }) : b.what}</span></div>`;
-
 // =====================================================================
 // Workouts home
 // =====================================================================
@@ -65,8 +50,8 @@ route('workouts', async (el, _a, alive) => {
     <a class="round-btn" href="#/workout-settings" aria-label="Workout settings">${icon('gear')}</a></div></div>`;
   el.innerHTML = frame({ heroH: 250, tabs: 'workouts', body: head + loadingHtml });
   const from = mondayOf(t);
-  const [p, all] = await Promise.all([profileOf(s.id), rows('workout_sessions', (q) => q.eq('member_id', s.id).order('day'))]);
-  const done = all.filter((x) => x.day >= from), badge = earned(milestones(all, t)).filter((b) => daysBetween(b.day, t) < 4).sort((a, b) => a.day.localeCompare(b.day)).pop();
+  const [p, done, badges] = await Promise.all([profileOf(s.id), rows('workout_sessions', (q) => q.eq('member_id', s.id).gte('day', from).order('day')), badgesFor(s) ? badgesOf(s).catch(() => []) : []]);
+  const badge = earned(badges).filter((b) => daysBetween(b.day, t) < 4).sort((a, b) => a.day.localeCompare(b.day)).pop();
   if (!alive()) return;
   await catchUp(s, p, done);
   if (!alive()) return;
@@ -83,7 +68,7 @@ route('workouts', async (el, _a, alive) => {
       <a class="btn mt16" href="#/workout-setup/${kind === 'rest' ? 'walk' : kind}">${icon('play')} ${kind === 'rest' ? 'Start a gentle walk' : 'Get ready'}</a>
       ${kind === 'circuit' ? '<button class="btn ghost mt8" data-act="sore">Having a sore day?</button>' : swap ? '<button class="btn ghost mt8" data-act="unswap">Back to today\'s plan</button>' : ''}</div>
 
-    ${badge ? `<a class="card newbadge" href="#/workout-history"><div class="disc small" aria-hidden="true">${badge.art}</div><div class="grow"><b>New badge: ${badge.name}</b><span>${badge.what}. Well done, ${esc(s.display_name)}!</span></div><span class="chev">${icon('right')}</span></a>` : ''}
+    ${badge ? `<a class="card newbadge" href="#/badges"><div class="disc small" aria-hidden="true">${badge.art}</div><div class="grow"><b>New badge: ${badge.name}</b><span>${badge.what}. Well done, ${esc(s.display_name)}!</span></div><span class="chev">${icon('right')}</span></a>` : ''}
     <div class="section-label">This week</div>
     <div class="card"><div class="wk">${Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((d) => {
       const did = done.filter((x) => x.day === d), k = did.length ? (did.some((x) => x.kind === 'circuit') ? 'circuit' : 'walk') : planFor(p, d);
@@ -98,6 +83,7 @@ route('workouts', async (el, _a, alive) => {
       <button class="list-row" data-act="log"><div class="icon-tile t-amber">${icon('plus')}</div><div class="grow"><b>Add a walk you've done</b></div><span class="chev">${icon('right')}</span></button>
       <a class="list-row" href="#/exercises"><div class="icon-tile t-pink">${icon('body')}</div><div class="grow"><b>See the exercises</b></div><span class="chev">${icon('right')}</span></a>
       <a class="list-row" href="#/workout-history"><div class="icon-tile t-indigo">${icon('chart')}</div><div class="grow"><b>Progress</b></div><span class="chev">${icon('right')}</span></a>
+      <a class="list-row" href="#/badges"><div class="icon-tile t-amber">${icon('spark')}</div><div class="grow"><b>Badges</b></div><span class="chev">${icon('right')}</span></a>
     </div>${safety}` });
   on(el, {
     sore: () => {
@@ -121,7 +107,7 @@ function logWalk(s) {
     if (!(m > 0 && m < 600)) { $('#err').textContent = 'Enter the minutes as a number.'; return; }
     $('#ok').disabled = true;
     const group = crypto.randomUUID();
-    try { await saveSession({ member_id: s.id, group_id: group, day: $('#d').value || today(), kind: 'walk', minutes: m, walk_minutes: m, exercises: [], shared: !!s.share_workouts }); sh.close(); toast('Walk saved'); await celebrate(s, group); redo(); } catch (e) { $('#err').textContent = e.message; $('#ok').disabled = false; }
+    try { await saveSession({ member_id: s.id, group_id: group, day: $('#d').value || today(), kind: 'walk', minutes: m, walk_minutes: m, exercises: [], shared: !!s.share_workouts }); sh.close(); toast('Walk saved'); await celebrate(s, (x) => x.group_id === group); redo(); } catch (e) { $('#err').textContent = e.message; $('#ok').disabled = false; }
   });
 }
 // Doesn't ask for the saved entry back, because it may belong to someone whose history is private
@@ -304,7 +290,7 @@ route('workout-done', (el) => {
           exercises.filter((e) => e.sets).forEach((e) => { ex[e.id] = { ...ex[e.id], ...(e.kg != null ? { kg: e.kg } : {}), ...(e.tube ? { tube: e.tube } : {}) }; });
           await saveProfile(fresh, { ex, start_date: fresh.start_date || x.day }).catch(() => {});
         }
-        toast(`Saved for ${p.name}`); await celebrate(m, x.group); next();
+        toast(`Saved for ${p.name}`); await celebrate(m, (v) => v.group_id === x.group); next();
       } catch (e) { el.querySelector('#err').textContent = `${e.message} Your workout is still here, so you can try again.`; b.disabled = false; }
     },
   });
@@ -391,7 +377,6 @@ route('workout-history', async (el, _a, alive) => {
   el.innerHTML = frame({ heroH: 230, body: head + loadingHtml });
   const list = await rows('workout_sessions', (q) => q.eq('member_id', s.id).order('day', { ascending: false }).order('created_at', { ascending: false }));
   if (!alive()) return;
-  const goals = milestones(list, today()), got = earned(goals), next = nextUp(goals);
   const wk = mondayOf(today()), weeks = Array.from({ length: 8 }, (_, i) => addDays(wk, (i - 7) * 7));
   const inWeek = (w) => list.filter((x) => x.day >= w && x.day < addDays(w, 7));
   const bars = weeks.map((w) => ({ w, n: inWeek(w).length, m: Math.round(sum(inWeek(w).map((x) => +x.walk_minutes))) }));
@@ -400,10 +385,27 @@ route('workout-history', async (el, _a, alive) => {
   const strength = Object.keys(EXERCISES).map((id) => ({ id, all: list.flatMap((x) => (x.exercises || []).filter((e) => e.id === id && e.sets).map((e) => ({ ...e, day: x.day }))) })).filter((g) => g.all.length);
   el.innerHTML = frame({ heroH: 230, body: `${head}
     <div class="card mt16"><div class="stat3"><div><b>${inWeek(wk).length}</b><span>this week</span></div><div><b>${list.length}</b><span>all together</span></div><div><b>${Math.round(sum(list.map((x) => +x.walk_minutes)))}</b><span>walking min</span></div></div></div>
-    ${got.length || next ? `<div class="section-label">Milestones</div><div class="card">${got.length ? `<div class="medals">${got.map((b) => medal(b, true)).join('')}</div>` : ''}${next ? `<p class="nextup ${got.length ? 'mt16' : ''}"><b>Next: ${next.name}</b><span>${next.what}${next.need > 1 ? `. ${next.have} of ${next.need} so far` : ''}</span></p>` : ''}</div>` : ''}
+    ${badgesFor(s) ? `<a class="btn ghost mt12" href="#/badges">${icon('spark')} See my badges</a>` : ''}
     ${list.length ? `<div class="section-label">Sessions each week</div><div class="card">${chart('n', 'Sessions')}</div>
     <div class="section-label">Walking minutes each week</div><div class="card">${chart('m', 'Walking minutes')}</div>` : '<div class="card empty">Your sessions will show here after your first one.</div>'}
     ${strength.length ? `<div class="section-label">Strength</div><div class="card">${strength.map((g) => { const now = g.all[0], first = g.all[g.all.length - 1]; return `<div class="medrow"><div class="exthumb">${figure(g.id, 'to')}</div><div class="grow"><b>${EXERCISES[g.id].name}</b><span>Latest: ${line(now)}</span>${g.all.length > 1 ? `<br><span>First: ${line(first)}</span>` : ''}</div></div>`; }).join('')}</div>` : ''}
     ${list.length ? `<div class="section-label">All sessions</div><div class="card">${list.slice(0, 60).map((x) => { const did = (x.exercises || []).filter((e) => e.sets).length, sk = (x.exercises || []).filter((e) => e.skipped).length; return `<div class="medrow"><div class="grow"><b>${KIND[x.kind]}</b><span>${dayName(x.day)} ${fmtDay(x.day)} · ${Math.max(1, Math.round(x.minutes))} min${did ? ` · ${did} exercises` : ''}${sk ? ` · ${sk} skipped` : ''}${x.effort ? ` · ${EFFORT[x.effort - 1].toLowerCase()}` : ''}</span>${x.note ? `<br><span>${esc(x.note)}</span>` : ''}</div>${mayEdit(s) ? `<button class="xbtn" data-act="del" data-id="${x.id}" aria-label="Delete">${icon('trash')}</button>` : ''}</div>`; }).join('')}</div>` : ''}` });
   on(el, { del: async (b) => { if (await confirmBox('Delete this session?', 'This can\'t be undone.', 'Delete', true)) { try { await remove('workout_sessions', b.dataset.id); toast('Deleted'); redo(); } catch (e) { toast(e.message); } } } });
+});
+
+// =====================================================================
+// Badges
+// =====================================================================
+route('badges', async (el, _a, alive) => {
+  const s = badgesFor(subject()) ? subject() : state.me;
+  const head = `${backBar('', state.me.workouts_on ? 'workouts' : 'today')}<div class="on-hero"><div class="eyebrow">${esc(s.display_name)}</div><div class="h1 mt4">Badges</div></div>`;
+  el.innerHTML = frame({ heroH: 230, body: head + loadingHtml });
+  const all = await badgesOf(s); if (!alive()) return;
+  const got = earned(all).sort((a, b) => b.day.localeCompare(a.day)), next = nextUp(all), later = toCome(all).filter((b) => b !== next);
+  el.innerHTML = frame({ heroH: 230, body: `${head}
+    <div class="card mt16">${got.length ? `<div class="medals">${got.map((b) => medal(b, true)).join('')}</div>` : '<p class="lead center">Your first badge is waiting for you.</p>'}
+      ${next ? `<p class="nextup mt16"><b>Next: ${next.name}</b><span>${next.what}${next.need > 1 && next.have ? `. ${next.have} of ${next.need} so far` : ''}</span></p>` : '<p class="nextup mt16"><b>That\'s all of them. Amazing!</b></p>'}</div>
+    ${later.length ? `<div class="section-label">Still to come</div><div class="card">${later.map((b) => `<div class="later"><div class="disc small" aria-hidden="true">${b.art}</div><div><b>${b.name}</b><span>${b.what}</span></div></div>`).join('')}</div>` : ''}
+    <p class="muted small mt12" style="line-height:1.5">Badges are for turning up. Walks and gentle days count, rest never costs you one, and there's no rush.</p>` });
+  on(el, {});
 });

@@ -83,3 +83,8 @@
 @keyframes pop{from{transform:scale(.3);opacity:0}}
 @keyframes fall{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(300px) rotate(400deg)}}
 @media(prefers-reduced-motion:reduce){.confetti{display:none}.cheer .disc{animation:none}}
+.later{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--card-border)}
+.later:last-child{border-bottom:0}
+.later .disc{background:var(--chip);border-color:var(--card-border);box-shadow:none;filter:grayscale(.75);opacity:.75}
+.later b{display:block;font-size:15.5px;font-weight:800}
+.later span{font-size:13px;font-weight:600;color:var(--muted)}

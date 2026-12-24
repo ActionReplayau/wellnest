@@ -4,6 +4,7 @@ import { esc, icon, toast, ageOn, on, sheet, confirmBox, today, addDays, parseDa
 import { sb, state, amParent, rows, upsert, update, remove, updateMember, errText } from '../store.js';
 import { QUESTIONS, reviewName, nextReview, compared, sinceLast, longLook, clinicTable } from '../reviews.js';
 import { weekSummary, showWeek } from './meals.js';
+import { celebrate } from '../badges.js';
 import { safety } from './workouts.js';
 
 const redo = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -122,7 +123,7 @@ route('reviews', async (el, _a, alive) => {
     ${recent ? summary(recent, 'Since your last review', `${reviewName(recent.now.week)} compared with ${recent.then.week ? reviewName(recent.then.week).toLowerCase() : 'your starting point'}.`) : ''}
     ${list.length > 1 && asked.length ? `<div class="section-label">Then and now</div><div class="card">${asked.map(([k, q, , hi]) => { const words = compared(last.ratings[k], base?.ratings[k]); return `<div class="cmp"><b>${esc(q)}</b><span>${last.ratings[k] ? `${last.ratings[k]} out of 5 in the latest review${words ? `. ${words}.` : '.'}` : 'Not answered in the latest review.'}</span>${dots(k)}</div>`; }).join('')}
       <p class="muted small mt12" style="line-height:1.5">Higher on the chart is always more comfortable. Ups and downs are normal, and a lower score isn't a failure.</p></div>` : ''}
-    ${list.length ? `<a class="btn ghost mt16" href="#/review-summary">${icon('file')} Summary for my GP or physio</a><div class="section-label">My reviews</div><div class="card">${[...list].reverse().map((r) => `<a class="list-row" href="#/review/${r.week}"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>${reviewName(r.week)}</b><span>${fmtDay(r.day, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="chev">${icon('right')}</span></a>`).join('')}</div>` : ''}` });
+    ${list.length ? `<a class="btn ghost mt16" href="#/review-summary">${icon('file')} Summary for my GP or physio</a><a class="btn ghost mt12" href="#/badges">${icon('spark')} My badges</a><div class="section-label">My reviews</div><div class="card">${[...list].reverse().map((r) => `<a class="list-row" href="#/review/${r.week}"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>${reviewName(r.week)}</b><span>${fmtDay(r.day, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="chev">${icon('right')}</span></a>`).join('')}</div>` : ''}` });
   on(el, {});
 });
 
@@ -202,7 +203,7 @@ route('review', async (el, arg, alive) => {
       try {
         if (old) await update('wellbeing_reviews', old.id, row);
         else await upsert('wellbeing_reviews', { ...row, member_id: state.me.id, week, day: today() }, 'member_id,week');
-        toast(!old && list.length ? 'Saved. Here\'s what has changed.' : 'Review saved'); go('reviews');
+        toast(!old && list.length ? 'Saved. Here\'s what has changed.' : 'Review saved'); if (!old) await celebrate(state.me, (x) => x.member_id === state.me.id && x.week === week); go('reviews');
       } catch (e) { toast(e.message); b.disabled = false; }
     },
     del: async () => { if (await confirmBox('Delete this review?', 'It can\'t be brought back.', 'Delete', true)) { try { await remove('wellbeing_reviews', old.id); toast('Review deleted'); go('reviews'); } catch (e) { toast(e.message); } } },
