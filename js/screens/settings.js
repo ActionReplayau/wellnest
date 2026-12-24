@@ -25,7 +25,7 @@ route('settings', (el) => {
     <div class="section-label">Me</div>
     <div class="card">
       <button class="list-row" data-act="pin"><div class="icon-tile t-violet">${icon('lock')}</div><div class="grow"><b>Change my PIN</b></div><span class="chev">${icon('right')}</span></button>
-      <a class="list-row" href="#/trackers"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>My trackers</b><span>Weight, period, endo, eyes, workouts</span></div><span class="chev">${icon('right')}</span></a>
+      <a class="list-row" href="#/trackers"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>My trackers</b><span>Weight, workouts, meals and more</span></div><span class="chev">${icon('right')}</span></a>
       <a class="list-row" href="#/meds"><div class="icon-tile t-indigo">${icon('pill')}</div><div class="grow"><b>My medications</b><span>Add, change or stop</span></div><span class="chev">${icon('right')}</span></a>
       ${isAdultPrivate(me) ? `<a class="list-row" href="#/privacy"><div class="icon-tile t-green">${icon('shield')}</div><div class="grow"><b>Privacy</b><span>What your family can see</span></div><span class="chev">${icon('right')}</span></a>` : ''}
       <a class="list-row" href="#/import"><div class="icon-tile t-teal">${icon('upload')}</div><div class="grow"><b>Import from iPhone Health</b><span>Periods, sleep and weight</span></div><span class="chev">${icon('right')}</span></a>
@@ -218,12 +218,14 @@ route('trackers', (el) => {
       ${t('eyes_on', 't-indigo', 'eye', 'Glaucoma & eye drops', 'Drops per eye, pressure, warnings')}
       ${t('endo_on', 't-rose', 'pulse', 'Endo tracker', 'Pelvic pain, flares and patterns')}
       ${'workouts_on' in me ? t('workouts_on', 't-green', 'dumbbell', 'Workouts', 'Guided sessions, alone or together') : ''}
+      ${'meals_on' in me ? t('meals_on', 't-amber', 'fork', 'Meals and shopping', 'Weekly menu, recipes and shopping list') : ''}
       ${me.period_on || me.endo_on ? `<div class="sub mt8"><div class="bold" style="font-size:14px">Anything we should know?</div>
         <div class="chips mt8"><button class="chip ${!me.uterus_removed && !me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="normal">Periods as normal</button>
         <button class="chip ${me.uterus_removed ? 'sel' : ''}" data-act="body" data-v="uterus">Uterus removed</button>
         <button class="chip ${me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="ovaries">Ovaries removed</button></div>
         ${me.uterus_removed ? '<p class="muted small mt8">We\'ll hide period flow and estimate your cycle from symptoms instead.</p>' : ''}</div>` : ''}
     </div>
+    ${me.meals_on ? '<a class="btn ghost mt16" href="#/meals">Open meals</a>' : ''}
     ${me.workouts_on ? '<a class="btn ghost mt16" href="#/workouts">Open workouts</a>' : ''}
     ${me.eyes_on ? '<a class="btn ghost mt16" href="#/meds">Add your eye drops in My medications</a>' : ''}` });
   on(el, {

@@ -1,5 +1,5 @@
 // Doctor report: a tidy summary for one person and a date range
-import { route, frame } from '../app.js';
+import { route, frame, fullTabs } from '../app.js';
 import { esc, icon, avatar, on, toast, today, addDays, fmtDay, daysBetween, avg, hoursText, round1, avgClock, fmtClock, loadingHtml, ageOn } from '../util.js';
 import { state, member, subject, dueTimes, isAdultPrivate } from '../store.js';
 import { loadRange, dayList } from './history.js';
@@ -111,13 +111,13 @@ route('report', async (el, _a, alive) => {
     <div class="logfor">${state.members.map((m) => `<button data-act="person" data-id="${m.id}" aria-label="${esc(m.display_name)}">${avatar(m, 40, m.id === p.id ? 'sel' : '')}</button>`).join('')}</div></div>
     <div class="seg mt16">${[[14, '2 weeks'], [21, '3 weeks'], [30, 'Month'], [90, '3 months']].map(([n, l]) => `<button data-act="preset" data-n="${n}" class="${!custom && preset === n ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="row mt12 gap8"><input class="input" type="date" id="from" value="${from}" max="${today()}"><span class="unit">to</span><input class="input" type="date" id="to" value="${to}" max="${today()}"></div>`;
-  el.innerHTML = frame({ heroH: 260, tabs: 'report', body: head + loadingHtml });
+  el.innerHTML = frame({ heroH: 260, tabs: fullTabs() ? 'history' : 'report', body: head + loadingHtml });
   const d = await loadRange(p.id, from, to);
   const { rows } = await import('../store.js');
   d.periodAll = await rows('period_days', (q) => q.eq('member_id', p.id).lte('day', to).gte('day', addDays(to, -400)));
   if (!alive()) return;
   const nothing = !d.symptoms.length && !d.sleep.length && !d.doses.length && !d.weights.length && !d.period.length && !d.endo.length;
-  el.innerHTML = frame({ heroH: 260, tabs: 'report', body: `${head}
+  el.innerHTML = frame({ heroH: 260, tabs: fullTabs() ? 'history' : 'report', body: `${head}
     ${nothing && p.id !== state.me.id && isAdultPrivate(p) ? `<div class="card mt16 empty">${icon('lock')}<br>${esc(p.display_name)} is 16 or over. The report only includes what they've shared. They can make a full report on their own login.</div>` : ''}
     ${buildReport(p, from, to, d)}
     <div class="row gap8 mt16"><button class="btn" data-act="print">${icon('printer')} Print or save PDF</button>

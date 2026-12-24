@@ -18,9 +18,11 @@ export function applyLook(look = state.me?.look || 'auto') {
 darkQuery.addEventListener?.('change', () => applyLook());
 
 // ---------- the page frame ----------
+// Five tabs fit across a phone. With workouts and meals both on, the doctor report opens from History instead.
+export const fullTabs = () => !!(state.me?.workouts_on && state.me?.meals_on);
 export function frame({ hero = '', heroH = 0, body = '', tabs = null, heroAttr = '' }) {
   const tabbar = tabs ? `<nav class="tabbar">${[
-    ['today', 'sun', 'Today'], ...(state.me?.workouts_on ? [['workouts', 'dumbbell', 'Move']] : []), ['history', 'chart', 'History'], ['family', 'users', 'Family'], ['report', 'file', 'Report'],
+    ['today', 'sun', 'Today'], ...(state.me?.workouts_on ? [['workouts', 'dumbbell', 'Move']] : []), ...(state.me?.meals_on ? [['meals', 'fork', 'Meals']] : []), ['history', 'chart', 'History'], ['family', 'users', 'Family'], ...(fullTabs() ? [] : [['report', 'file', 'Report']]),
   ].map(([r, ic, label]) => `<a class="tab ${tabs === r ? 'on' : ''}" href="#/${r}"><div class="ic">${icon(ic)}</div>${label}</a>`).join('')}</nav>` : '';
   return `${heroH ? `<div class="hero" ${heroAttr} style="--hero-h:${heroH}px"></div>` : ''}
     <div class="scr ${tabs ? '' : 'notabs'}">${hero}${body}</div>${tabbar}`;
@@ -234,7 +236,7 @@ async function start() {
   await Promise.all([
     import('./screens/today.js'), import('./screens/history.js'), import('./screens/family.js'),
     import('./screens/report.js'), import('./screens/settings.js'), import('./screens/trackers.js'),
-    import('./screens/workouts.js'),
+    import('./screens/workouts.js'), import('./screens/meals.js'),
   ]);
   try { if (await sb.auth.getSession().then((r) => r.data.session)) await loadFamily(); } catch (e) { console.warn(e); }
   if (state.me) applyLook();

@@ -1,0 +1,41 @@
+/* Meals and shopping */
+.wknav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.wknav b{font-size:16px;font-weight:800;text-align:center}
+.wknav b small{display:block;font-size:12.5px;font-weight:700;opacity:.8}
+.art{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:25px;letter-spacing:-.28em;padding-right:.28em;flex:none;line-height:1;white-space:nowrap}
+.art.one{letter-spacing:0;padding-right:0;font-size:32px}
+.art.breakfast{background:linear-gradient(135deg,#FDE68A,#F59E0B)}.art.lunch{background:linear-gradient(135deg,#A7F3D0,#10B981)}
+.art.dinner{background:linear-gradient(135deg,#FBCFE8,#EC4899)}.art.familiar{background:linear-gradient(135deg,#BFDBFE,#6366F1)}.art.snack{background:linear-gradient(135deg,#DDD6FE,#8B5CF6)}
+.art.big{width:100%;height:128px;border-radius:24px;font-size:66px;margin-top:12px}.art.big.one{font-size:80px}
+.meal{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 0}
+.meal b{display:block;font-size:16px;font-weight:800;line-height:1.25}
+.meal span.sub{font-size:13px;font-weight:600;color:var(--muted)}
+.meal.alt{margin-left:22px;width:calc(100% - 22px);padding-left:14px;border-left:3px solid var(--track)}
+.meal.alt .art{width:44px;height:44px;border-radius:14px;font-size:18px}.meal.alt .art.one{font-size:24px}
+.mealgroup{border-bottom:1px solid var(--card-border)}
+.mealgroup:last-child{border-bottom:0}
+.mini{min-height:44px;padding:0 4px 8px 36px;font-size:14px;font-weight:800;color:#C084FC;text-align:left}
+.theme-day .mini{color:#7C3AED}
+.addslot{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;font-weight:800;font-size:15px;color:#C084FC}
+.theme-day .addslot{color:#7C3AED}
+.heart{width:44px;height:44px;display:grid;place-items:center;font-size:21px;border-radius:14px;color:var(--muted);flex:none}
+.heart.on{color:#F43F5E}
+.plus{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--g1),var(--g2));flex:none}
+.hscroll{display:flex;gap:8px;overflow-x:auto;padding:4px 20px;margin:12px -20px 4px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.hscroll .chip{height:42px;padding:0 16px;font-size:14.5px;flex:none}
+.shop{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--card-border)}
+.shop:last-child{border-bottom:0}
+.shop .tick{display:flex;align-items:center;gap:14px;flex:1;min-width:0;text-align:left;padding:11px 0;min-height:60px}
+.shop .box{width:30px;height:30px;border-radius:10px;border:2.5px solid var(--muted);display:grid;place-items:center;color:transparent;flex:none}
+.shop b{display:block;font-size:16.5px;font-weight:700;line-height:1.25}
+.shop .qty{font-size:13.5px;font-weight:600;color:var(--muted)}
+.shop.got .box{background:linear-gradient(135deg,#34D399,#059669);border-color:transparent;color:#fff}
+.shop.got b{text-decoration:line-through;opacity:.6}
+.shop .flag{display:block;font-size:13px;font-weight:700;color:#FBBF24}
+.theme-day .shop .flag{color:#B45309}
+.dots{width:44px;height:44px;display:grid;place-items:center;font-size:22px;font-weight:800;color:var(--muted);flex:none}
+.ingrow{display:grid;grid-template-columns:1fr 1fr 44px;gap:6px;margin-top:14px;align-items:center}
+.ingrow [data-f=name]{grid-column:1/-1}
+.ingrow .input{height:46px;padding:0 10px;border-radius:12px;min-width:0}
+.sheet .scrolly{margin:12px 0}
