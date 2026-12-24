@@ -25,7 +25,7 @@ route('settings', (el) => {
     <div class="section-label">Me</div>
     <div class="card">
       <button class="list-row" data-act="pin"><div class="icon-tile t-violet">${icon('lock')}</div><div class="grow"><b>Change my PIN</b></div><span class="chev">${icon('right')}</span></button>
-      <a class="list-row" href="#/trackers"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>My trackers</b><span>Weight, period, endo, eyes</span></div><span class="chev">${icon('right')}</span></a>
+      <a class="list-row" href="#/trackers"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>My trackers</b><span>Weight, period, endo, eyes, workouts</span></div><span class="chev">${icon('right')}</span></a>
       <a class="list-row" href="#/meds"><div class="icon-tile t-indigo">${icon('pill')}</div><div class="grow"><b>My medications</b><span>Add, change or stop</span></div><span class="chev">${icon('right')}</span></a>
       ${isAdultPrivate(me) ? `<a class="list-row" href="#/privacy"><div class="icon-tile t-green">${icon('shield')}</div><div class="grow"><b>Privacy</b><span>What your family can see</span></div><span class="chev">${icon('right')}</span></a>` : ''}
       <a class="list-row" href="#/import"><div class="icon-tile t-teal">${icon('upload')}</div><div class="grow"><b>Import from iPhone Health</b><span>Periods, sleep and weight</span></div><span class="chev">${icon('right')}</span></a>
@@ -217,12 +217,14 @@ route('trackers', (el) => {
       ${t('period_on', 't-pink', 'flower', 'Period tracker', 'Flow, predictions, cycle phases')}
       ${t('eyes_on', 't-indigo', 'eye', 'Glaucoma & eye drops', 'Drops per eye, pressure, warnings')}
       ${t('endo_on', 't-rose', 'pulse', 'Endo tracker', 'Pelvic pain, flares and patterns')}
+      ${'workouts_on' in me ? t('workouts_on', 't-green', 'dumbbell', 'Workouts', 'Guided sessions, alone or together') : ''}
       ${me.period_on || me.endo_on ? `<div class="sub mt8"><div class="bold" style="font-size:14px">Anything we should know?</div>
         <div class="chips mt8"><button class="chip ${!me.uterus_removed && !me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="normal">Periods as normal</button>
         <button class="chip ${me.uterus_removed ? 'sel' : ''}" data-act="body" data-v="uterus">Uterus removed</button>
         <button class="chip ${me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="ovaries">Ovaries removed</button></div>
         ${me.uterus_removed ? '<p class="muted small mt8">We\'ll hide period flow and estimate your cycle from symptoms instead.</p>' : ''}</div>` : ''}
     </div>
+    ${me.workouts_on ? '<a class="btn ghost mt16" href="#/workouts">Open workouts</a>' : ''}
     ${me.eyes_on ? '<a class="btn ghost mt16" href="#/meds">Add your eye drops in My medications</a>' : ''}` });
   on(el, {
     flip: async (b) => { const k = b.dataset.k; try { await updateMember(me.id, { [k]: !me[k] }); redo(); } catch (e) { toast(e.message); } },
@@ -237,8 +239,8 @@ route('trackers', (el) => {
 // =====================================================================
 // Privacy (16+)
 // =====================================================================
-const AREAS = [['symptoms', 'Symptoms'], ['meds', 'Medications'], ['sleep', 'Sleep'], ['weight', 'Weight'], ['period', 'Period'], ['endo', 'Endo tracker'], ['eyes', 'Eye care']];
-const TABLES = { symptoms: ['symptoms', 'symptom_checks'], meds: ['medications', 'medication_doses'], sleep: ['sleep_logs'], weight: ['weight_logs'], period: ['period_days'], endo: ['endo_logs'], eyes: ['eye_pressure'] };
+const AREAS = [['symptoms', 'Symptoms'], ['meds', 'Medications'], ['sleep', 'Sleep'], ['weight', 'Weight'], ['period', 'Period'], ['endo', 'Endo tracker'], ['eyes', 'Eye care'], ['workouts', 'Workouts']];
+const TABLES = { symptoms: ['symptoms', 'symptom_checks'], meds: ['medications', 'medication_doses'], sleep: ['sleep_logs'], weight: ['weight_logs'], period: ['period_days'], endo: ['endo_logs'], eyes: ['eye_pressure'], workouts: ['workout_sessions'] };
 route('privacy', (el) => {
   const me = state.me;
   el.innerHTML = frame({ heroH: 250, body: `${backBar('', 'settings')}
@@ -246,7 +248,7 @@ route('privacy', (el) => {
     <div class="card mt24"><div class="row"><div class="icon-tile t-green">${icon('shield')}</div><div class="grow"><div class="h2">Your entries are private</div>
       <div class="muted small mt4" style="font-size:13px">You're 16 or over, so ${me.role === 'parent' ? 'the rest of the family' : 'Mum and Dad'} only see what you choose to share.</div></div></div></div>
     <div class="section-label">Share with family</div>
-    <div class="card">${AREAS.map(([k, l]) => `<div class="trk"><div class="grow"><b>${l}</b><span>${me[`share_${k}`] ? 'Shared' : 'Only you'}</span></div>${toggle(me[`share_${k}`], 'share', `data-k="${k}"`)}</div>`).join('')}</div>
+    <div class="card">${AREAS.filter(([k]) => `share_${k}` in me).map(([k, l]) => `<div class="trk"><div class="grow"><b>${l}</b><span>${me[`share_${k}`] ? 'Shared' : 'Only you'}</span></div>${toggle(me[`share_${k}`], 'share', `data-k="${k}"`)}</div>`).join('')}</div>
     <p class="muted small mt12" style="line-height:1.5">This is the starting setting for new entries. You can still switch Share on or off for any single entry. Turning one on here also shares your entries from the last 30 days; turning it off makes them all private.</p>` });
   on(el, {
     share: async (b) => {
