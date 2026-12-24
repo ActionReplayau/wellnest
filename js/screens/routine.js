@@ -2,7 +2,7 @@
 import { route, frame, backBar, go } from '../app.js';
 import { esc, icon, toast, on, sheet, confirmBox, today, addDays, parseDay, fmtDay, loadingHtml } from '../util.js';
 import { sb, state, amParent, rows, upsert, update, remove, updateMember, errText } from '../store.js';
-import { QUESTIONS, reviewName, nextReview, compared } from '../reviews.js';
+import { QUESTIONS, reviewName, nextReview, compared, sinceLast, longLook } from '../reviews.js';
 import { weekSummary, showWeek } from './meals.js';
 import { safety } from './workouts.js';
 
@@ -106,12 +106,20 @@ route('reviews', async (el, _a, alive) => {
   el.innerHTML = frame({ heroH: 220, tabs: 'today', body: head + loadingHtml });
   const [list, start] = await Promise.all([myReviews(), myStart()]); if (!alive()) return;
   const next = nextReview(list, start, today()), base = list.find((r) => r.week === 0), last = list[list.length - 1];
-  const dots = (k) => `<div class="trend" aria-hidden="true">${list.slice(-6).map((r) => { const v = r.ratings[k]; return `<div class="tcol"><div class="tbar">${v ? `<i style="bottom:${(v - 1) * 22}%"></i>` : ''}</div><small>${r.week === 0 ? 'Start' : `Wk ${r.week}`}</small></div>`; }).join('')}</div>`;
+  const dots = (k) => `<div class="trend" aria-hidden="true">${list.slice(-7).map((r) => { const v = r.ratings[k]; return `<div class="tcol"><div class="tbar">${v ? `<i style="bottom:${(v - 1) * 22}%"></i>` : ''}</div><small>${r.week === 0 ? 'Start' : `Wk ${r.week}`}</small></div>`; }).join('')}</div>`;
+  const group = (title, cls, items, withScores) => (items.length ? `<div class="chg ${cls}"><b>${title}</b><ul>${items.map((x) => `<li>${esc(x.name)}${withScores ? `<small>${x.from} then, ${x.to} now</small>` : ''}</li>`).join('')}</ul></div>` : '');
+  const summary = (c, title, sub) => { const n = c.up.length + c.same.length + c.down.length;
+    return `<div class="card mt16"><div class="h2">${title}</div><p class="lead mt4">${sub}</p>
+      ${n ? `<p class="chgline">${c.up.length ? `${c.up.length} of ${n} ${n === 1 ? 'area' : 'areas'} improved${c.up.length === n ? '. Wonderful!' : '.'}` : c.same.length === n ? 'Holding steady across the board.' : 'It looks like a harder patch. That happens, and going gently is fine.'}</p>
+      ${group('Improved', 'up', c.up, true)}${group('About the same', 'same', c.same)}${group('A bit lower this time', 'down', c.down, true)}` : '<p class="chgline">There were no questions answered both times, so there\'s nothing to compare yet.</p>'}</div>`; };
+  const recent = sinceLast(list), long = longLook(list);
   const asked = QUESTIONS.filter(([k]) => list.some((r) => r.ratings[k]));
   el.innerHTML = frame({ heroH: 220, tabs: 'today', body: `${head}
     <div class="card mt16"><div class="h2">${next.due ? (next.week ? `Your week ${next.week} review is ready` : 'Start with how you feel now') : `Next review ${fmtDay(next.day, { day: 'numeric', month: 'long' })}`}</div>
-      <p class="lead mt4">${next.week === 0 ? 'A few quick ratings now give you something to look back on every four weeks.' : next.due ? 'The same questions as before, so you can see what has changed.' : 'You can look back at your answers any time.'}</p>
+      <p class="lead mt4">${next.week === 0 ? 'A few quick ratings now give you something to look back on every four weeks.' : next.due ? 'The same questions as before, so you can see what has changed.' : list.length > 1 ? 'You can look back at your answers any time.' : 'After that one, you\'ll see what has changed since today.'}</p>
       ${next.due ? `<a class="btn mt16" href="#/review/${next.week}">${next.week ? 'Start my review' : 'Start my first review'}</a>` : ''}</div>
+    ${long ? summary(long, `Your ${long.months === 6 ? 'six-month' : `${long.months}-month`} look back`, `${reviewName(long.now.week)} compared with ${long.then.week ? reviewName(long.then.week).toLowerCase() : 'your starting point'}.`) : ''}
+    ${recent ? summary(recent, 'Since your last review', `${reviewName(recent.now.week)} compared with ${recent.then.week ? reviewName(recent.then.week).toLowerCase() : 'your starting point'}.`) : ''}
     ${list.length > 1 && asked.length ? `<div class="section-label">Then and now</div><div class="card">${asked.map(([k, q, , hi]) => { const words = compared(last.ratings[k], base?.ratings[k]); return `<div class="cmp"><b>${esc(q)}</b><span>${last.ratings[k] ? `${last.ratings[k]} out of 5 in the latest review${words ? `. ${words}.` : '.'}` : 'Not answered in the latest review.'}</span>${dots(k)}</div>`; }).join('')}
       <p class="muted small mt12" style="line-height:1.5">Higher on the chart is always more comfortable. Ups and downs are normal, and a lower score isn't a failure.</p></div>` : ''}
     ${list.length ? `<div class="section-label">My reviews</div><div class="card">${[...list].reverse().map((r) => `<a class="list-row" href="#/review/${r.week}"><div class="icon-tile t-pink">${icon('spark')}</div><div class="grow"><b>${reviewName(r.week)}</b><span>${fmtDay(r.day, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="chev">${icon('right')}</span></a>`).join('')}</div>` : ''}` });
@@ -154,7 +162,7 @@ route('review', async (el, arg, alive) => {
       try {
         if (old) await update('wellbeing_reviews', old.id, row);
         else await upsert('wellbeing_reviews', { ...row, member_id: state.me.id, week, day: today() }, 'member_id,week');
-        toast('Review saved'); go('reviews');
+        toast(!old && list.length ? 'Saved. Here\'s what has changed.' : 'Review saved'); go('reviews');
       } catch (e) { toast(e.message); b.disabled = false; }
     },
     del: async () => { if (await confirmBox('Delete this review?', 'It can\'t be brought back.', 'Delete', true)) { try { await remove('wellbeing_reviews', old.id); toast('Review deleted'); go('reviews'); } catch (e) { toast(e.message); } } },
