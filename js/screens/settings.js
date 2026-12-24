@@ -219,12 +219,14 @@ route('trackers', (el) => {
       ${t('endo_on', 't-rose', 'pulse', 'Endo tracker', 'Pelvic pain, flares and patterns')}
       ${'workouts_on' in me ? t('workouts_on', 't-green', 'dumbbell', 'Workouts', 'Guided sessions, alone or together') : ''}
       ${'meals_on' in me ? t('meals_on', 't-amber', 'fork', 'Meals and shopping', 'Weekly menu, recipes and shopping list') : ''}
+      ${'routine_on' in me && amParent() ? t('routine_on', 't-violet', 'list', 'Monday checklist and reviews', 'Weekly routine, private wellbeing check-ins') : ''}
       ${me.period_on || me.endo_on ? `<div class="sub mt8"><div class="bold" style="font-size:14px">Anything we should know?</div>
         <div class="chips mt8"><button class="chip ${!me.uterus_removed && !me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="normal">Periods as normal</button>
         <button class="chip ${me.uterus_removed ? 'sel' : ''}" data-act="body" data-v="uterus">Uterus removed</button>
         <button class="chip ${me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="ovaries">Ovaries removed</button></div>
         ${me.uterus_removed ? '<p class="muted small mt8">We\'ll hide period flow and estimate your cycle from symptoms instead.</p>' : ''}</div>` : ''}
     </div>
+    ${me.routine_on ? '<a class="btn ghost mt16" href="#/monday">Open the Monday checklist</a>' : ''}
     ${me.meals_on ? '<a class="btn ghost mt16" href="#/meals">Open meals</a>' : ''}
     ${me.workouts_on ? '<a class="btn ghost mt16" href="#/workouts">Open workouts</a>' : ''}
     ${me.eyes_on ? '<a class="btn ghost mt16" href="#/meds">Add your eye drops in My medications</a>' : ''}` });
