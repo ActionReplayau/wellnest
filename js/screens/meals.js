@@ -1,9 +1,9 @@
 // Meals: the week's menu, the recipe catalogue, familiar alternatives and the shopping list
 import { route, frame, go } from '../app.js';
-import { esc, icon, toast, on, sheet, confirmBox, today, addDays, parseDay, fmtDay, loadingHtml } from '../util.js';
+import { esc, icon, toast, on, sheet, confirmBox, today, addDays, parseDay, fmtDay, dayName, loadingHtml } from '../util.js';
 import { sb, state, amParent, rows, insert, update, remove, errText } from '../store.js';
 import { celebrate } from '../badges.js';
-import { RECIPES, INGREDIENTS, CATEGORIES, SLOTS, amount, toBuy, packs, wants, ingredientOf, shoppingTotals, tickState } from '../recipes.js';
+import { RECIPES, INGREDIENTS, CATEGORIES, SLOTS, amount, toBuy, packs, wants, ingredientOf, shoppingTotals, tickState, daysOf, withDays } from '../recipes.js';
 
 const redo = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 const mondayOf = (d) => addDays(d, -((parseDay(d).getDay() + 6) % 7));
@@ -31,6 +31,7 @@ const mains = (s) => D.items.filter((i) => !i.alt_of && (recipeOf(i.recipe_id)?.
 const alts = (id) => D.items.filter((i) => i.alt_of === id);
 const art = (r, big = '') => { const one = [...new Intl.Segmenter().segment(r?.art || '🍽️')].length === 1; return `<div class="art ${r?.slot || 'dinner'} ${one ? 'one' : ''} ${big}" aria-hidden="true">${esc(r?.art || '🍽️')}</div>`; };
 const step = (act, v, attr = '') => `<div class="stepper"><button data-s="${act}" data-d="-1" ${attr} aria-label="Less">−</button><b>${v}</b><button data-s="${act}" data-d="1" ${attr} aria-label="More">+</button></div>`;
+const dayAt = (n, w = wk()) => dayName(addDays(w, n));
 const tog = (v, act, label, attr = '') => `<button class="toggle ${v ? 'on' : ''}" data-t="${act}" ${attr} aria-pressed="${!!v}" aria-label="${esc(label)}"></button>`;
 const sideOf = (id) => recipeOf(id)?.ing.find((x) => x.side);
 async function attempt(fn, msg) { try { await fn(); if (msg) toast(msg); return true; } catch (e) { toast(e.message); return false; } }
@@ -59,6 +60,24 @@ export async function weekSummary(w) {
   return { breakfast: n('breakfast'), lunch: n('lunch'), dinner: n('dinner'), familiar: items.filter((i) => i.alt_of || slotOf(i) === 'familiar').length, total: needed.length, left: needed.filter((x) => !x.got).length };
 }
 
+// Today's meals, for the Today screen. Only meals that have been given a day.
+let served = [];
+export async function mealsToday() {
+  if (!state.me.meals_on) return '';
+  const w = mondayOf(today()), n = (parseDay(today()).getDay() + 6) % 7;
+  const items = await rows('meal_items', (q) => q.eq('week_start', w).order('created_at'));
+  const on = items.filter((i) => !i.alt_of && daysOf(i).includes(n)); if (!on.length) return '';
+  const own = await rows('family_recipes');
+  const find = (id) => { const r = own.find((x) => `own:${x.id}` === id); return r ? { ...r.data, id, row: r.id } : RECIPES.find((x) => x.id === id); };
+  served = on.flatMap((i) => [i, ...items.filter((a) => a.alt_of === i.id)]).map((item) => ({ item, r: find(item.recipe_id), of: find(items.find((m) => m.id === item.alt_of)?.recipe_id) })).filter((x) => x.r);
+  const at = (x) => SLOTS.findIndex(([s]) => s === (x.of || x.r).slot);
+  served.sort((a, b) => at(a) - at(b));
+  return served.length ? `<div class="card mt16"><div class="row between"><div class="h2">Today's meals</div><button class="linkbtn" data-act="menu">Full menu</button></div>
+    ${served.map(({ item, r, of }) => `<button class="meal ${of ? 'alt' : ''}" data-act="meal" data-id="${item.id}">${art(r)}<div class="grow"><b>${esc(r.name)}</b><span class="sub">${of ? 'Familiar option' : SLOTS.find(([s]) => s === r.slot)?.[1] || 'Dinner'} · ${people(item.servings)}</span></div><span class="chev muted">${icon('right')}</span></button>`).join('')}</div>` : '';
+}
+export const openMeal = (id) => { const x = served.find((y) => y.item.id === id); if (x) recipeSheet(x.r, x.item); };
+export const openMenu = () => { showWeek(mondayOf(today())); go('meals'); };
+
 // =====================================================================
 // This week's menu
 // =====================================================================
@@ -66,12 +85,15 @@ route('meals', async (el, _a, alive) => {
   if (!D.items.length) el.innerHTML = shell('meals', loadingHtml);
   await load(); if (!alive()) return;
   const edit = amParent();
-  const row = (i, alt) => { const r = recipeOf(i.recipe_id); return `<button class="meal ${alt ? 'alt' : ''}" data-act="item" data-id="${i.id}">${art(r)}<div class="grow"><b>${esc(r?.name || 'This recipe was deleted')}</b><span class="sub">${r?.id === 'l-leftovers' ? 'Nothing to buy' : people(i.servings)}${i.times > 1 ? `, ${often(i.times)}` : ''}${i.side_from ? ', same side' : ''}</span></div><span class="chev muted">${icon('right')}</span></button>`; };
+  const row = (i, alt) => { const r = recipeOf(i.recipe_id); return `<button class="meal ${alt ? 'alt' : ''}" data-act="item" data-id="${i.id}">${art(r)}<div class="grow"><b>${esc(r?.name || 'This recipe was deleted')}</b><span class="sub">${r?.id === 'l-leftovers' ? 'Nothing to buy' : people(i.servings)}${i.times > 1 && daysOf(i).length !== i.times ? `, ${often(i.times)}` : ''}${i.side_from ? ', same side' : ''}${daysOf(i).length && !alt ? ` · ${daysOf(i).length === 7 ? 'every day' : daysOf(i).map((n) => dayAt(n)).join(', ')}` : ''}</span></div><span class="chev muted">${icon('right')}</span></button>`; };
+  const dated = D.items.filter((i) => !i.alt_of && daysOf(i).length && recipeOf(i.recipe_id)), nowDay = wk() === mondayOf(today()) ? (parseDay(today()).getDay() + 6) % 7 : -1;
+  const byDay = () => `<div class="card daylist mt16"><div class="h2">Day by day</div>${[0, 1, 2, 3, 4, 5, 6].map((n) => { const list = SLOTS.flatMap(([s]) => mains(s)).filter((i) => dated.includes(i) && daysOf(i).includes(n)); return `<div class="dayrow ${n === nowDay ? 'now' : ''}"><span class="dayname">${dayAt(n)}${n === nowDay ? '<small>Today</small>' : ''}</span><div class="grow">${list.length ? list.map((i) => { const r = recipeOf(i.recipe_id); return `<button data-act="how" data-id="${i.id}"><span aria-hidden="true">${esc(r.art || '🍽️')}</span>${esc(r.name)}</button>`; }).join('') : '<span class="muted">Nothing set</span>'}</div></div>`; }).join('')}</div>`;
   const last = edit && !D.items.length ? await rows('meal_items', (q) => q.eq('week_start', addDays(wk(), -7))).catch(() => []) : [];
   if (!alive()) return;
   el.innerHTML = shell('meals', `
-    ${!D.items.length ? `<div class="card mt16 center"><div style="font-size:44px">🍽️</div><div class="h2 mt8">What would you like this week?</div><p class="lead mt4">${edit ? 'Pick meals in any order. They don\'t belong to a particular day.' : 'No meals have been picked yet.'}</p>
+    ${!D.items.length ? `<div class="card mt16 center"><div style="font-size:44px">🍽️</div><div class="h2 mt8">What would you like this week?</div><p class="lead mt4">${edit ? 'Pick meals in any order. You can give them a day afterwards, or not.' : 'No meals have been picked yet.'}</p>
       ${last.length ? '<button class="btn mt16" data-act="lastweek">Repeat last week</button>' : ''}${edit ? '<button class="btn ghost mt12" data-act="menus">Use a saved menu</button>' : ''}</div>` : ''}
+    ${dated.length ? byDay() : D.items.length && edit ? '<p class="pill-note mt16">Want to see your week day by day? Tap a meal below and choose its day.</p>' : ''}
     ${SLOTS.filter(([s]) => s !== 'familiar' || mains(s).length || edit).map(([s, l]) => { const list = mains(s); return !list.length && !edit ? '' : `<div class="section-label">${s === 'familiar' ? 'Familiar meals on their own' : l}</div><div class="card">
       ${list.map((i) => `<div class="mealgroup">${row(i)}${alts(i.id).map((a) => row(a, true)).join('')}${edit && ['lunch', 'dinner'].includes(s) && recipeOf(i.recipe_id)?.ing.length && i.servings > 1 ? `<button class="mini" data-act="alt" data-id="${i.id}">+ Someone needs a familiar option</button>` : ''}</div>`).join('')}
       ${edit ? `<button class="addslot" data-act="pick" data-s="${s}">${icon('plus')} Add ${s === 'snack' ? 'a snack' : s === 'familiar' ? 'a familiar meal' : `a ${s}`}</button>` : ''}</div>`; }).join('')}
@@ -81,6 +103,7 @@ route('meals', async (el, _a, alive) => {
     ...nav,
     pick: (b) => { slot = b.dataset.s; go('recipes'); },
     item: (b) => itemSheet(D.items.find((i) => i.id === b.dataset.id)),
+    how: (b) => { const i = D.items.find((x) => x.id === b.dataset.id); recipeSheet(recipeOf(i.recipe_id), i); },
     alt: (b) => altSheet(D.items.find((i) => i.id === b.dataset.id)),
     savemenu: () => saveMenu(), menus: () => menuSheet(),
     lastweek: async () => { if (await attempt(() => copyIn(pack(last)), 'Last week\'s menu added')) redo(); },
@@ -96,24 +119,26 @@ function itemSheet(item) {
   const r = recipeOf(item.recipe_id), edit = amParent(), main = D.items.find((i) => i.id === item.alt_of);
   if (!r) { if (edit) confirmBox('Take this off the menu?', 'Its recipe has been deleted.', 'Take it off').then(async (y) => { if (y && await attempt(() => remove('meal_items', item.id))) redo(); }); return; }
   if (!edit) return recipeSheet(r, item);
-  const v = { servings: item.servings, times: item.times, pick: { ...item.pick }, side: !!item.side_from };
+  const v = { servings: item.servings, times: item.times, pick: { ...item.pick }, side: !!item.side_from, days: [...daysOf(item)] };
   const mainSide = main && sideOf(main.recipe_id), canShare = mainSide && r.ing.some((x) => x.side);
   const sh = sheet('<div class="body"></div>'), box = sh.el.querySelector('.body');
   const paint = () => {
     box.innerHTML = `<div class="h2">${esc(r.name)}</div>
+      ${main ? '' : `<div class="section-label" id="dl">Which day? Optional</div><div class="daypick" role="group" aria-labelledby="dl">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<button data-day="${n}" class="${v.days.includes(n) ? 'on' : ''}" aria-pressed="${v.days.includes(n)}">${dayAt(n, item.week_start)}</button>`).join('')}</div>`}
       ${r.ing.length ? `<div class="pickrow"><span>For how many people?</span>${step('servings', v.servings)}</div>
       ${main ? '' : `<div class="pickrow"><span>How many times this week?</span>${step('times', v.times)}</div>`}
       ${canShare ? `<div class="pickrow"><span>Share the ${ingredientOf(mainSide).name.toLowerCase()} from ${esc(recipeOf(main.recipe_id).name)}</span>${tog(v.side, 'side', 'Share the side')}</div>` : ''}
       <div class="section-label">Put on the shopping list</div>
       ${r.ing.map((x) => { const g = ingredientOf(x), shared = v.side && canShare && x.side; return `<div class="pickrow"><span>${esc(g.name)}<br><span class="muted small">${shared ? 'Shared, so not counted twice' : `${amount(x.q * v.servings * v.times, g.unit)}${x.opt ? ', optional' : ''}`}</span></span>${shared ? '' : tog(wants(v, x), 'pick', g.name, `data-k="${esc(x.k)}"`)}</div>`; }).join('')}` : '<p class="lead mt8">Leftovers don\'t add anything to the shopping list.</p>'}
-      ${r.ing.length ? '<button class="btn mt16" data-b="save">Save</button>' : ''}
+      ${r.ing.length || !main ? '<button class="btn mt16" data-b="save">Save</button>' : ''}
       <button class="btn ghost mt12" data-b="how">See the recipe</button>
       <div class="row gap8 mt12"><button class="btn ghost" data-b="swap">Swap</button><button class="btn ghost" data-b="off">Take off</button></div>`;
   };
   paint();
   sh.el.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.s) { const k = b.dataset.s, max = k === 'times' ? 21 : 60; v[k] = Math.min(max, Math.max(1, v[k] + +b.dataset.d)); paint(); }
+    if (b.dataset.s) { const k = b.dataset.s, max = k === 'times' ? 21 : 60; v[k] = Math.min(max, Math.max(1, v[k] + +b.dataset.d)); if (k === 'times') v.days.length = Math.min(v.days.length, v.times); paint(); }
+    if (b.dataset.day) { const n = +b.dataset.day, auto = v.times === Math.max(1, v.days.length); v.days = v.days.includes(n) ? v.days.filter((x) => x !== n) : [...v.days, n]; v.times = auto ? Math.max(1, v.days.length) : Math.max(v.times, v.days.length); paint(); } // one cook for each day
     if (b.dataset.t === 'side') { v.side = !v.side; paint(); }
     if (b.dataset.t === 'pick') { const x = r.ing.find((i) => i.k === b.dataset.k); v.pick[x.k] = !wants(v, x); paint(); }
     if (b.dataset.b === 'how') { sh.close(); recipeSheet(r, item); }
@@ -121,7 +146,7 @@ function itemSheet(item) {
     if (b.dataset.b === 'save') {
       b.disabled = true;
       const ok = await attempt(async () => {
-        await update('meal_items', item.id, { servings: v.servings, times: v.times, pick: v.pick, side_from: v.side && main ? main.id : null });
+        await update('meal_items', item.id, { servings: v.servings, times: v.times, pick: withDays(v.pick, v.days), side_from: v.side && main ? main.id : null });
         if (v.times !== item.times) await Promise.all(alts(item.id).map((a) => update('meal_items', a.id, { times: v.times })));
       });
       if (ok) { sh.close(); redo(); } else b.disabled = false;
@@ -228,7 +253,7 @@ route('recipes', async (el, _a, alive) => {
 async function addMeal(r, servings = household()) {
   if (swapping) {
     const it = swapping;
-    if (await attempt(() => update('meal_items', it.id, { recipe_id: r.id, pick: {} }), `Swapped to ${r.name}`)) { swapping = null; go('meals'); }
+    if (await attempt(() => update('meal_items', it.id, { recipe_id: r.id, pick: withDays({}, daysOf(it)) }), `Swapped to ${r.name}`)) { swapping = null; go('meals'); }
     return;
   }
   let made;

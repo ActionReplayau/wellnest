@@ -111,6 +111,10 @@ export const ingredientOf = (x) => INGREDIENTS[x.k] || { name: x.name || x.k, ca
    items: the week's meals, each { id, recipe_id, servings, times, pick, side_from }.
    pick turns single ingredients on or off, e.g. { nuts: true, chips: false }.
    side_from: this alternative eats the main meal's side, so its own side isn't bought and the main's side is cooked for everyone. */
+/* The days a meal is planned for, 0 = Monday. Choosing them is optional.
+   Kept inside pick as _days, so repeated weeks and saved menus bring their days along. */
+export const daysOf = (item) => item?.pick?._days || [];
+export const withDays = (pick, days) => { const { _days, ...rest } = pick || {}; return days.length ? { ...rest, _days: [...days].sort((a, b) => a - b) } : rest; };
 export const wants = (item, x) => item.pick?.[x.k] ?? !x.opt;
 export function shoppingTotals(items, recipeOf) {
   const out = new Map();
