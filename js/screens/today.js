@@ -8,6 +8,7 @@ import {
   state, member, subject, loggable, amParent, isAdultPrivate, rows, insert, upsert, upsertSleep, update, remove, shareDefault, dueTimes, updateMember,
 } from '../store.js';
 import { routineCard } from './routine.js';
+import { mealsToday, openMeal, openMenu } from './meals.js';
 import { regionAt, suggestParts } from '../body.js';
 
 const TREND = {
@@ -27,6 +28,7 @@ let side = 'front';
 
 async function load(sid, t) {
   const routineReady = routineCard().catch(() => ''); // the household checklist, never a reason to hold up the check-in
+  const mealsReady = sid === state.me.id ? mealsToday().catch(() => '') : '';
   const [symptoms, meds, doses, sleep, weights, period, endo] = await Promise.all([
     rows('symptoms', (q) => q.eq('member_id', sid).lte('started_on', t).or(`ended_on.is.null,ended_on.gte.${t}`).order('started_on')),
     rows('medications', (q) => q.eq('member_id', sid).eq('active', true).order('created_at')),
@@ -41,7 +43,7 @@ async function load(sid, t) {
     .order('night_of', { ascending: false }).limit(1)).then((r) => r[0] || null).catch(() => null);
   const ids = symptoms.map((s) => s.id);
   const checks = ids.length ? await rows('symptom_checks', (q) => q.in('symptom_id', ids).order('day')) : [];
-  return { symptoms, checks, meds, doses, sleep: sleep[0] || null, lastTimes, weights, period: period[0] || null, endo: endo[0] || null, routine: await routineReady };
+  return { symptoms, checks, meds, doses, sleep: sleep[0] || null, lastTimes, weights, period: period[0] || null, endo: endo[0] || null, routine: await routineReady, meals: await mealsReady };
 }
 
 // latest severity before (or on) a day
@@ -109,6 +111,7 @@ function draw(el, s, t, d) {
       <div class="grow"><div class="h2">${title}</div><div class="muted small mt4" style="font-size:14px">${sub}</div>
       <div class="chips mt8">${items.map(([n, ok]) => `<span class="chip" ${ok ? 'style="color:var(--better)"' : ''}>${ok ? icon('check') : ''}${n}</span>`).join('')}</div></div></div></div>
 
+    ${d.meals}
     <div class="seg mt16"><button data-act="view" data-v="list" class="${view === 'list' ? 'on' : ''}">${icon('list')} List</button>
       <button data-act="view" data-v="body" class="${view === 'body' ? 'on' : ''}">${icon('body')} Body</button></div>
 
@@ -307,6 +310,7 @@ function wire(el, s, t, d) {
   bedT?.addEventListener('change', showHours); wakeT?.addEventListener('change', showHours);
 
   on(el, {
+    meal: (b) => openMeal(b.dataset.id), menu: openMenu,
     subject: (b) => { state.subjectId = b.dataset.id; view = null; go('today'); },
     view: async (b) => {
       view = b.dataset.v; draw(el, s, t, d);

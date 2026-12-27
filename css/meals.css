@@ -9,7 +9,7 @@
 .art.big{width:100%;height:128px;border-radius:24px;font-size:66px;margin-top:12px}.art.big.one{font-size:80px}
 .meal{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 0}
 .meal b{display:block;font-size:16px;font-weight:800;line-height:1.25}
-.meal span.sub{font-size:13px;font-weight:600;color:var(--muted)}
+.meal span.sub{font-size:13px;font-weight:600;color:var(--muted);background:none;border:0;margin:0;padding:0}
 .meal.alt{margin-left:22px;width:calc(100% - 22px);padding-left:14px;border-left:3px solid var(--track)}
 .meal.alt .art{width:44px;height:44px;border-radius:14px;font-size:18px}.meal.alt .art.one{font-size:24px}
 .mealgroup{border-bottom:1px solid var(--card-border)}
@@ -39,3 +39,16 @@
 .ingrow [data-f=name]{grid-column:1/-1}
 .ingrow .input{height:46px;padding:0 10px;border-radius:12px;min-width:0}
 .sheet .scrolly{margin:12px 0}
+.daypick{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:4px 0 10px}
+.daypick button{min-height:46px;border-radius:13px;background:var(--chip);border:1px solid var(--card-border);font-size:13px;font-weight:800;padding:0}
+.daypick .on{background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;border-color:transparent}
+.dayrow{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--card-border)}
+.dayrow:last-child{border-bottom:0}
+.dayrow .grow{min-width:0;font-size:15px;font-weight:600}
+.dayrow .grow>span{display:flex;align-items:center;min-height:44px}
+.dayrow button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;text-align:left;font-weight:700;line-height:1.25}
+.dayrow button span{flex:none;font-size:20px}
+.dayname{width:48px;flex:none;padding-top:12px;font-size:15px;font-weight:800;color:var(--muted)}
+.dayname small{display:block;font-size:11.5px}
+.dayrow.now .dayname{color:#C084FC}
+.theme-day .dayrow.now .dayname{color:#7C3AED}
