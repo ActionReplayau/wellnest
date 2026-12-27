@@ -37,8 +37,9 @@ async function catchUp(s, p, sessions) {
   news.forEach((x) => (x.exercises || []).filter((e) => e.sets).forEach((e) => { ex[e.id] = { ...ex[e.id], ...(e.kg != null ? { kg: e.kg } : {}), ...(e.tube ? { tube: e.tube } : {}) }; }));
   await saveProfile(p, { ex, start_date: p.start_date || sessions[0].day }).catch(() => {});
 }
-export const safety = `<div class="warn mt16"><div><b>Stop and get medical help straight away</b> if back pain comes with new trouble controlling your bladder or bowel, numbness around your bottom or inner thighs, or sudden weakness or numbness in your legs. Call 000.
-  <a href="https://www.healthdirect.gov.au/back-pain" target="_blank" rel="noopener" style="text-decoration:underline">About back pain</a></div></div>`;
+// Closed until someone opens it, and only on the exercises page
+const safety = `<details class="card mt16 backhelp"><summary>Back pain: when to get help</summary><p class="muted mt8">Stop and get medical help straight away if back pain comes with new trouble controlling your bladder or bowel, numbness around your bottom or inner thighs, or sudden weakness or numbness in your legs. Call 000.
+  <a href="https://www.healthdirect.gov.au/back-pain" target="_blank" rel="noopener" style="text-decoration:underline">About back pain</a></p></details>`;
 
 // =====================================================================
 // Workouts home
@@ -84,7 +85,7 @@ route('workouts', async (el, _a, alive) => {
       <a class="list-row" href="#/exercises"><div class="icon-tile t-pink">${icon('body')}</div><div class="grow"><b>See the exercises</b></div><span class="chev">${icon('right')}</span></a>
       <a class="list-row" href="#/workout-history"><div class="icon-tile t-indigo">${icon('chart')}</div><div class="grow"><b>Progress</b></div><span class="chev">${icon('right')}</span></a>
       <a class="list-row" href="#/badges"><div class="icon-tile t-amber">${icon('spark')}</div><div class="grow"><b>Badges</b></div><span class="chev">${icon('right')}</span></a>
-    </div>${safety}` });
+    </div>` });
   on(el, {
     sore: () => {
       const sh = sheet(`<div class="h2">Take it gently today</div><p class="lead mt8">Changing the plan is fine, and it won't count against you.</p>

@@ -5,7 +5,6 @@ import { sb, state, amParent, rows, upsert, update, remove, updateMember, errTex
 import { QUESTIONS, reviewName, nextReview, compared, sinceLast, longLook, clinicTable } from '../reviews.js';
 import { weekSummary, showWeek } from './meals.js';
 import { celebrate } from '../badges.js';
-import { safety } from './workouts.js';
 
 const redo = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 const mondayOf = (d) => addDays(d, -((parseDay(d).getDay() + 6) % 7));
@@ -181,8 +180,7 @@ route('review', async (el, arg, alive) => {
     ${QUESTIONS.map(([k, q, lo, hi]) => `<div class="card rev" data-q="${k}"><div class="revq" id="q-${k}">${esc(q)}</div>
       <div class="rate" role="radiogroup" aria-labelledby="q-${k}">${[1, 2, 3, 4, 5].map((n) => `<button data-act="rate" data-k="${k}" data-n="${n}" role="radio" aria-checked="${ratings[k] === n}" aria-label="${n} out of 5${n === 1 ? `, ${esc(lo)}` : n === 5 ? `, ${esc(hi)}` : ''}">${n}</button>`).join('')}</div>
       <div class="ends"><span>${esc(lo)}</span><span>${esc(hi)}</span></div>
-      ${notes[k] ? `<textarea class="input mt12" rows="2" maxlength="500" data-note="${k}" aria-label="Note: ${esc(q)}">${esc(notes[k])}</textarea>` : `<button class="mini-note" data-act="note" data-k="${k}">+ Add a note</button>`}
-      ${k === 'back' ? `<div id="backsafe" ${ratings.back <= 2 ? '' : 'hidden'}>${safety}</div>` : ''}</div>`).join('')}
+      ${notes[k] ? `<textarea class="input mt12" rows="2" maxlength="500" data-note="${k}" aria-label="Note: ${esc(q)}">${esc(notes[k])}</textarea>` : `<button class="mini-note" data-act="note" data-k="${k}">+ Add a note</button>`}</div>`).join('')}
     <div class="card">${area('worked', 'What has worked particularly well?', old?.worked)}${area('change', 'What needs changing?', old?.change)}</div>
     <button class="btn mt16" data-act="save">${old ? 'Save changes' : 'Save my review'}</button>
     ${old ? `<button class="btn ghost mt12" data-act="del">${icon('trash')} Delete this review</button>` : ''}` });
@@ -191,7 +189,6 @@ route('review', async (el, arg, alive) => {
       const k = b.dataset.k, n = +b.dataset.n;
       if (ratings[k] === n) delete ratings[k]; else ratings[k] = n;
       b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(ratings[k] === +x.dataset.n)));
-      if (k === 'back') el.querySelector('#backsafe').hidden = !(ratings.back <= 2);
     },
     note: (b) => { const t = document.createElement('textarea'); Object.assign(t, { className: 'input mt12', rows: 2, maxLength: 500 }); t.dataset.note = b.dataset.k; t.setAttribute('aria-label', 'Note'); b.replaceWith(t); t.focus(); },
     save: async (b) => {
