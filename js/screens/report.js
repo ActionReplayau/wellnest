@@ -120,6 +120,7 @@ route('report', async (el, _a, alive) => {
   el.innerHTML = frame({ heroH: 260, tabs: fullTabs() ? 'history' : 'report', body: `${head}
     ${nothing && p.id !== state.me.id && isAdultPrivate(p) ? `<div class="card mt16 empty">${icon('lock')}<br>${esc(p.display_name)} is 16 or over. The report only includes what they've shared. They can make a full report on their own login.</div>` : ''}
     ${buildReport(p, from, to, d)}
+    ${p.id === state.me.id && state.me.routine_on ? '<a class="btn ghost mt16" href="#/review-summary">Wellbeing summary for my GP or physio</a>' : ''}
     <div class="row gap8 mt16"><button class="btn" data-act="print">${icon('printer')} Print or save PDF</button>
     <button class="btn ghost" data-act="share" style="width:auto;padding:0 18px">${icon('share')}</button></div>` });
   const redo = () => window.dispatchEvent(new HashChangeEvent('hashchange'));

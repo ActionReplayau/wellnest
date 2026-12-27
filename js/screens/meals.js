@@ -2,6 +2,7 @@
 import { route, frame, go } from '../app.js';
 import { esc, icon, toast, on, sheet, confirmBox, today, addDays, parseDay, fmtDay, loadingHtml } from '../util.js';
 import { sb, state, amParent, rows, insert, update, remove, errText } from '../store.js';
+import { celebrate } from '../badges.js';
 import { RECIPES, INGREDIENTS, CATEGORIES, SLOTS, amount, toBuy, packs, wants, ingredientOf, shoppingTotals, tickState } from '../recipes.js';
 
 const redo = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -173,6 +174,7 @@ async function copyIn(list) {
   const made = list.map((x, n) => ({ id: ids[n], week_start: wk(), recipe_id: x.recipe_id, servings: x.servings, times: x.times, pick: x.pick || {}, alt_of: x.alt == null ? null : ids[x.alt], side_from: x.side == null ? null : ids[x.side], created_at: new Date(t + n).toISOString() }));
   const { error } = await sb.from('meal_items').insert(made); // one request, so it's all or nothing
   if (error) throw new Error(errText(error));
+  await celebrate(state.me, (x) => ids.includes(x.id));
 }
 function saveMenu() {
   const sh = sheet(`<div class="h2">Save this menu</div><p class="lead mt4">Use it again any week with one tap.</p><label class="field"><span>Name</span><input class="input" id="n" maxlength="60" placeholder="e.g. Easy winter week"></label><button class="btn mt16" id="ok">Save</button>`);
@@ -229,7 +231,8 @@ async function addMeal(r, servings = household()) {
     if (await attempt(() => update('meal_items', it.id, { recipe_id: r.id, pick: {} }), `Swapped to ${r.name}`)) { swapping = null; go('meals'); }
     return;
   }
-  await attempt(async () => { D.items.push(await insert('meal_items', { week_start: wk(), recipe_id: r.id, servings })); }, `${r.name} added for ${people(servings)}`);
+  let made;
+  if (await attempt(async () => { made = await insert('meal_items', { week_start: wk(), recipe_id: r.id, servings }); D.items.push(made); }, `${r.name} added for ${people(servings)}`)) celebrate(state.me, (x) => x.id === made.id);
 }
 function recipeSheet(r, item) {
   let n = item?.servings || household();
