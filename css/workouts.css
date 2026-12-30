@@ -95,3 +95,5 @@
 .gear button:not(.on){color:var(--muted)}
 .gearnote{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--chip);font-size:14px;line-height:1.5}
 .gearnote ul{margin:4px 0 0;padding-left:18px}
+.station .side{color:#C084FC;font-size:1.15em}
+.theme-day .station .side{color:#7C3AED}
