@@ -9,8 +9,8 @@ export const EXERCISES = {
   row: { name: 'Resistance tube rows', equip: 'tube', load: 'tube', reps: 8, clip: 'x_row', how: ['Check the tube for wear and tug the door anchor before you start.', 'Keep your body still and draw your elbows gently back.', 'Let the tube return slowly.'], avoid: 'Don\'t lean back or twist.' },
   wall: { name: 'Wall push-ups', equip: 'wall', reps: 8, clip: 'x_wall', how: ['Put your hands on the wall at chest height.', 'Bend your elbows to bring your chest closer, then press away.', 'Stand closer to the wall to make it easier.'], avoid: 'Don\'t lock your elbows.' },
   side: { name: 'Side arm raises', equip: 'dumbbells', load: 'kg', reps: 8, clip: 'x_side', how: ['Keep your elbows slightly bent.', 'Raise your arms out to the side as far as is comfortable, then lower slowly.', 'Start with no weight.'], avoid: 'There\'s no need to reach shoulder height.' },
-  leg: { name: 'Supported side leg raises', equip: 'chair', reps: 8, each: true, clip: 'x_leg', how: ['Stand and hold the back of a sturdy chair.', 'Move one leg gently out to the side, then back.', 'Do one side, then the other.'], avoid: 'Don\'t lean. Keep your body steady.' },
-  ham: { name: 'Supported hamstring curls', equip: 'bench', reps: 8, each: true, clip: 'x_ham', how: ['Stand and hold a steady benchtop.', 'Bend one knee slowly, lifting your heel towards your bottom.', 'Lower gently, then change sides.'], avoid: 'Keep your hips steady.' },
+  leg: { name: 'Supported side leg raises', equip: 'chair', reps: 8, each: true, clip: 'x_leg', how: ['Stand and hold the back of a sturdy chair.', 'Move one leg gently out to the side, then back.', 'Stay on one side until the halfway tone, then switch.'], avoid: 'Don\'t lean. Keep your body steady.' },
+  ham: { name: 'Supported hamstring curls', equip: 'bench', reps: 8, each: true, clip: 'x_ham', how: ['Stand and hold a steady benchtop.', 'Bend one knee slowly, lifting your heel towards your bottom.', 'Lower gently. Stay on one side until the halfway tone, then switch.'], avoid: 'Keep your hips steady.' },
 };
 // Things that need no clearance and no shared equipment (except the treadmill)
 export const EASY = {
@@ -139,6 +139,7 @@ export function cuesFor(parts, i, names) {
   }
   if (p.type === 'warm' || p.type === 'work') {
     out.push({ t: 0, say: [p.type === 'warm' ? 'begin_warm' : 'begin'] });
+    if (p.type === 'work' && p.at.some((id) => EXERCISES[id]?.each)) out.push({ t: p.dur / 2, say: ['chime', 'sides'] });
     out.push({ t: 10, end: true, say: [next?.cue === 'swap' ? 'ten_swap' : 'ten_last'] });
     count();
   }

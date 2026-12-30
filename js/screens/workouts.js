@@ -197,13 +197,13 @@ route('workout', (el) => {
   const $ = (q) => el.querySelector(q);
 
   function paint(r) {
-    const p = r.part, soon = r.left <= 10 && p.type !== 'done';
+    const p = r.part, half = p.type === 'work' && r.elapsed >= p.dur / 2, soon = r.left <= 10 && p.type !== 'done';
     $('#clock').textContent = p.type === 'done' ? '✓' : clock(r.left);
     $('#clock').classList.toggle('soon', soon);
     $('#left').textContent = `${mins(r.totalLeft)} min to go`;
     $('#bar').style.width = `${Math.min(100, 100 - (r.totalLeft / Math.max(total, r.totalLeft)) * 100)}%`;
     // the rest only changes when the part, a pause or a skip changes, so buttons stay steady under a finger
-    const key = [r.i, r.paused, r.slept, r.voice.muted, x.people.map((_, k) => r.isOut(k))].join();
+    const key = [r.i, half, r.paused, r.slept, r.voice.muted, x.people.map((_, k) => r.isOut(k))].join();
     if (key === drawn) return; drawn = key;
     const works = x.parts.filter((q) => q.type === 'work'), nth = works.indexOf(p) + 1 || works.indexOf(x.parts[r.i + 1]) + 1;
     $('#where').textContent = x.kind === 'demo' ? 'Demonstration' : nth ? `Station ${nth} of ${works.length}` : '';
@@ -214,7 +214,7 @@ route('workout', (el) => {
       const out = r.isOut(k), id = out ? 'rest' : p.at[k], it = info(id), gear = x.parts.gear[id];
       return `<div class="station"><div class="pic">${figure(id, 'move', gear)}</div><div><div class="nm">${avatar({ colour: q.colour, display_name: q.name }, 30)} <span>${esc(q.name)}</span>${skippable ? `<button class="out" data-act="out" data-k="${k}">${out ? 'Rejoin' : 'Skip mine'}</button>` : ''}</div>
         <div class="ex">${out ? 'Taking a rest' : p.type === 'done' ? 'Well done' : (gear === null && it.bareName) || it.name}</div>
-        <div class="tg">${out || p.type === 'done' ? '' : esc(EXERCISES[id] ? targetText(id, q, gear) : it.note || '')}${!out && ['rest', 'ready'].includes(p.type) && gear ? `<br>${useText(id, gear)}` : ''}</div></div></div>`;
+        <div class="tg">${out || p.type === 'done' ? '' : esc(EXERCISES[id] ? targetText(id, q, gear) : it.note || '')}${!out && ['rest', 'ready'].includes(p.type) && gear ? `<br>${useText(id, gear)}` : ''}${!out && it.each ? `<br>${p.type !== 'work' ? 'One side, then switch at the tone' : `<b class="side">${half ? 'Other side now' : 'First side'}</b>`}` : ''}</div></div></div>`;
     }).join('');
     $('#ctrl').innerHTML = p.type === 'done' ? '' : `<button class="btn main" data-act="pause">${icon(r.paused ? 'play' : 'pause')} ${r.paused ? 'Resume' : 'Pause'}</button>
       ${['rest', 'ready'].includes(p.type) ? '<button class="btn ghost" data-act="extra">+30 seconds</button>' : '<button class="btn ghost" data-act="repeat">Repeat</button>'}
