@@ -3,9 +3,9 @@ import { route, frame, backBar, go, setBusy } from '../app.js';
 import {
   esc, icon, avatar, toast, on, sheet, confirmBox, today, addDays, daysBetween, parseDay, fmtDay, dayName, loadingHtml, sum,
 } from '../util.js';
-import { sb, state, subject, member, ageOf, amParent, isAdultPrivate, rows, upsert, remove, errText } from '../store.js';
+import { missingGear, saveMissingGear, sb, state, subject, member, ageOf, amParent, isAdultPrivate, rows, upsert, remove, errText } from '../store.js';
 import {
-  EXERCISES, EQUIPMENT, KIND, TUBES, WEIGHTS, MAX_PEOPLE, DEFAULT_WEEK, stageFor, info, targetText, buildCircuit, buildWalk, totalSeconds, equipmentFor,
+  EXERCISES, EQUIPMENT, KIND, TUBES, WEIGHTS, MAX_PEOPLE, DEFAULT_WEEK, stageFor, info, targetText, buildCircuit, buildWalk, totalSeconds, equipmentFor, useText,
 } from '../workout-plan.js';
 import { loadVoice, loadName, nameClip, Voice, Awake, Runner } from '../workout-engine.js';
 import { earned, toCome, nextUp } from '../milestones.js';
@@ -130,7 +130,7 @@ route('workout-setup', async (el, kind, alive) => {
   // Everyone whose settings I can see has either said yes to joining, or is my child
   const can = state.members.filter((m) => m.id === s.id || mayEdit(m) && profiles.some((p) => p.member_id === m.id) || profiles.some((p) => p.member_id === m.id && p.joint_ok));
   const prof = (id) => profiles.find((p) => p.member_id === id) || blank(id);
-  if (!setup || setup.kind !== kind || setup.owner !== s.id) setup = { kind, owner: s.id, who: [s.id], rest: 60, minutes: prof(s.id).walk_minutes, volume: 1 };
+  if (!setup || setup.kind !== kind || setup.owner !== s.id) setup = { kind, owner: s.id, who: [s.id], rest: 60, minutes: prof(s.id).walk_minutes, volume: 1, missing: missingGear() };
   setup.who = setup.who.filter((id) => can.some((m) => m.id === id));
   const ready = Promise.all([loadVoice(), ...can.map((m) => loadName(m.id, prof(m.id).name_clip))]).then(() => true, () => false);
 
@@ -139,17 +139,19 @@ route('workout-setup', async (el, kind, alive) => {
     if (kind === 'demo') { const all = list.map((p) => ({ ...p, cleared: true, sets: 1, ex: {} })); if (all.length < 2) all.push({ ...blank('demo'), id: 'demo', name: 'Second person', colour: 'teal', cleared: true }); return all; }
     return list;
   };
-  const build = () => (kind === 'walk' ? buildWalk(people(), setup.minutes) : buildCircuit(people(), kind === 'demo' ? { work: 20, rest: 20, demo: true } : { rest: setup.rest }));
+  const build = () => (kind === 'walk' ? buildWalk(people(), setup.minutes) : buildCircuit(people(), kind === 'demo' ? { work: 20, rest: 20, demo: true } : { rest: setup.rest, have: new Set(Object.keys(EQUIPMENT).filter((k) => !setup.missing.includes(k))) }));
   function draw() {
     const parts = build(), need = equipmentFor(parts), n = setup.who.length;
     el.innerHTML = frame({ heroH: 230, body: `${backBar('', 'workouts')}
       <div class="on-hero"><div class="h1">${kind === 'demo' ? 'Demonstration' : KIND[kind]}</div><p class="lead mt4">${kind === 'demo' ? 'A short taste of a guided workout. Nothing is saved.' : `About ${mins(totalSeconds(parts))} minutes${parts.rounds > 1 ? `, ${parts.rounds} sets` : ''}`}</p></div>
-      <div class="section-label mt24">Who's doing this?</div>
+      <div class="section-label mt24" style="color:#fff">Who's doing this?</div>
       <div class="card">${can.map((m) => { const p = prof(m.id), sel = setup.who.includes(m.id); return `<button class="whorow ${sel ? 'on' : ''}" data-act="who" data-id="${m.id}" aria-pressed="${sel}">${avatar(m, 44)}<div class="grow"><b>${esc(m.display_name)}</b>${kind === 'circuit' ? `<span>${p.cleared ? `Strength exercises, ${p.sets} set${p.sets > 1 ? 's' : ''}` : 'Gentle movement only'}</span>` : ''}</div><div class="tickbox">${icon('check')}</div></button>`; }).join('')}
         ${can.length < 2 ? '<p class="pill-note mt8">To do this together, the other person signs in to Wellnest once, turns on Workouts in My trackers, then turns on "Let my family include me" in their workout settings.</p>' : ''}</div>
       ${kind === 'walk' ? `<div class="card"><div class="pickrow"><span>Minutes</span>${stepper('minutes', setup.minutes)}</div></div>` : ''}
       ${kind === 'circuit' ? `<div class="card"><label class="pickrow"><span>Rest and swap time</span><select id="rest"><option value="60">60 seconds</option><option value="90">90 seconds</option></select></label></div>` : ''}
-      ${need.length ? `<div class="section-label">${kind === 'demo' ? 'What it shows' : 'Have these ready'}</div><div class="card"><div class="chips">${need.map((k) => `<span class="chip">${icon('check')} ${EQUIPMENT[k]}</span>`).join('')}</div></div>` : ''}
+      ${kind === 'circuit' ? `<div class="section-label">What do you have today?</div><div class="card"><div class="gear">${Object.entries(EQUIPMENT).map(([k, l]) => { const has = !setup.missing.includes(k); return `<button class="${has ? 'on' : ''}" data-act="gear" data-k="${k}" aria-pressed="${has}"><span class="tickbox">${icon('check')}</span>${l}</button>`; }).join('')}</div>
+        ${parts.changes.length ? `<div class="gearnote" role="status"><b>What changes</b><ul>${parts.changes.map((c) => `<li>${c}</li>`).join('')}</ul></div>` : ''}<p class="muted small mt12">Untick anything you don't have. This phone remembers it for next time.</p></div>` : ''}
+      ${kind !== 'circuit' && need.length ? `<div class="section-label">${kind === 'demo' ? 'What it shows' : 'Have these ready'}</div><div class="card"><div class="chips">${need.map((k) => `<span class="chip">${icon('check')} ${EQUIPMENT[k]}</span>`).join('')}</div></div>` : ''}
       <p class="pill-note mt16">Play your music first, turn silent mode off, and keep this phone unlocked with Wellnest open. The voice plays over your music at its normal volume.</p>
       <button class="btn mt16" data-act="start" ${n ? '' : 'disabled'}>${icon('play')} Start ${kind === 'demo' ? 'demonstration' : kind === 'walk' ? 'walk' : 'workout'}</button>
       ${kind === 'demo' ? '' : '<p class="muted small center mt12">Go at your own pace. Stop if anything makes your pain worse.</p>'}` });
@@ -162,6 +164,7 @@ route('workout-setup', async (el, kind, alive) => {
       if (w.includes(id)) setup.who = w.filter((x) => x !== id); else if (w.length >= MAX_PEOPLE) return toast(`Up to ${MAX_PEOPLE} people at once`); else w.push(id);
       draw();
     },
+    gear: (b) => { const k = b.dataset.k, y = window.scrollY; setup.missing = setup.missing.includes(k) ? setup.missing.filter((x) => x !== k) : [...setup.missing, k]; saveMissingGear(setup.missing); draw(); window.scrollTo(0, y); el.querySelector(`[data-act=gear][data-k=${k}]`).focus({ preventScroll: true }); },
     less: () => { setup.minutes = Math.max(5, setup.minutes - 5); draw(); },
     more: () => { setup.minutes = Math.min(120, setup.minutes + 5); draw(); },
     start: async (b) => {
@@ -208,10 +211,10 @@ route('workout', (el) => {
     $('#mute').innerHTML = r.voice.muted ? `${icon('mute')} Voice off` : `${icon('sound')} Voice on`;
     const skippable = ['work', 'warm', 'rest', 'ready'].includes(p.type) && x.kind !== 'walk';
     $('#st').innerHTML = x.people.map((q, k) => {
-      const out = r.isOut(k), id = out ? 'rest' : p.at[k], it = info(id);
-      return `<div class="station"><div class="pic">${figure(id)}</div><div><div class="nm">${avatar({ colour: q.colour, display_name: q.name }, 30)} <span>${esc(q.name)}</span>${skippable ? `<button class="out" data-act="out" data-k="${k}">${out ? 'Rejoin' : 'Skip mine'}</button>` : ''}</div>
-        <div class="ex">${out ? 'Taking a rest' : p.type === 'done' ? 'Well done' : it.name}</div>
-        <div class="tg">${out || p.type === 'done' ? '' : esc(EXERCISES[id] ? targetText(id, q) : it.note || '')}${!out && ['rest', 'ready'].includes(p.type) && it.equip ? `<br>${EQUIPMENT[it.equip]}` : ''}</div></div></div>`;
+      const out = r.isOut(k), id = out ? 'rest' : p.at[k], it = info(id), gear = x.parts.gear[id];
+      return `<div class="station"><div class="pic">${figure(id, 'move', gear)}</div><div><div class="nm">${avatar({ colour: q.colour, display_name: q.name }, 30)} <span>${esc(q.name)}</span>${skippable ? `<button class="out" data-act="out" data-k="${k}">${out ? 'Rejoin' : 'Skip mine'}</button>` : ''}</div>
+        <div class="ex">${out ? 'Taking a rest' : p.type === 'done' ? 'Well done' : (gear === null && it.bareName) || it.name}</div>
+        <div class="tg">${out || p.type === 'done' ? '' : esc(EXERCISES[id] ? targetText(id, q, gear) : it.note || '')}${!out && ['rest', 'ready'].includes(p.type) && gear ? `<br>${useText(id, gear)}` : ''}</div></div></div>`;
     }).join('');
     $('#ctrl').innerHTML = p.type === 'done' ? '' : `<button class="btn main" data-act="pause">${icon(r.paused ? 'play' : 'pause')} ${r.paused ? 'Resume' : 'Pause'}</button>
       ${['rest', 'ready'].includes(p.type) ? '<button class="btn ghost" data-act="extra">+30 seconds</button>' : '<button class="btn ghost" data-act="repeat">Repeat</button>'}
@@ -252,7 +255,7 @@ route('workout-done', (el) => {
   if (!x?.result) return go('workouts');
   x.logs ||= x.people.map((p, k) => {
     const r = x.result.record[k], ids = Object.keys(EXERCISES).filter((id) => r.sets[id] || r.skipped[id]);
-    return { effort: null, note: '', ex: ids.map((id) => ({ id, sets: r.sets[id] || 0, skipped: r.skipped[id] || 0, reps: p.ex?.[id]?.reps ?? EXERCISES[id].reps, kg: p.ex?.[id]?.kg ?? 0, tube: p.ex?.[id]?.tube || TUBES[0] })), walked: Math.round(r.walked / 6) / 10, saved: false };
+    return { effort: null, note: '', ex: ids.map((id) => ({ id, sets: r.sets[id] || 0, skipped: r.skipped[id] || 0, reps: p.ex?.[id]?.reps ?? EXERCISES[id].reps, kg: x.parts.gear[id] === null ? 0 : p.ex?.[id]?.kg ?? 0, tube: p.ex?.[id]?.tube || TUBES[0] })), walked: Math.round(r.walked / 6) / 10, saved: false };
   });
   x.at ??= 0;
   function draw() {
@@ -282,7 +285,7 @@ route('workout-done', (el) => {
     save: async (b) => {
       const p = x.people[x.at], l = x.logs[x.at], m = member(p.id);
       b.disabled = true;
-      const exercises = l.ex.map((e) => ({ id: e.id, sets: e.sets, skipped: e.skipped, ...(e.sets ? { reps: e.reps } : {}), ...(e.sets && EXERCISES[e.id].load === 'kg' ? { kg: e.kg } : {}), ...(e.sets && EXERCISES[e.id].load === 'tube' ? { tube: e.tube } : {}) }));
+      const exercises = l.ex.map((e) => ({ id: e.id, sets: e.sets, skipped: e.skipped, ...(e.sets ? { reps: e.reps } : {}), ...(e.sets && EXERCISES[e.id].load === 'kg' && (e.kg || x.parts.gear[e.id] !== null) ? { kg: e.kg } : {}), ...(e.sets && EXERCISES[e.id].load === 'tube' ? { tube: e.tube } : {}) }));
       try {
         await saveSession({ member_id: p.id, group_id: x.group, day: x.day, kind: x.kind, minutes: x.result.minutes, walk_minutes: l.walked, exercises, effort: l.effort, note: l.note.trim() || null, shared: !!m.share_workouts });
         // remember the weights used and when the plan began, for people whose settings I can change
