@@ -18,6 +18,15 @@ export function forgetDevice() {
   try { localStorage.removeItem(DEVICE_KEY); } catch { /* ignore */ }
 }
 
+// Workout equipment that isn't at hand, remembered for next time
+const GEAR_KEY = 'wellnest-gear-missing';
+export function missingGear() {
+  try { const v = JSON.parse(localStorage.getItem(GEAR_KEY)); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function saveMissingGear(list) {
+  try { localStorage.setItem(GEAR_KEY, JSON.stringify(list)); } catch { /* private mode */ }
+}
+
 // ---------- app state ----------
 export const state = {
   me: null,          // my members row

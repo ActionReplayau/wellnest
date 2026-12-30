@@ -3,7 +3,7 @@ import { cuesFor, info, EXERCISES } from './workout-plan.js';
 
 // ---------- the voice ----------
 const CLIPS = ['welcome', 'welcome_demo', 'welcome_walk', 'equip', 'p1', 'p2', 'p3', 'p4', 'x_treadmill', 'x_floorwalk', 'x_march', 'x_sidestep', 'x_sit', 'x_calf',
-  'x_curl', 'x_row', 'x_wall', 'x_side', 'x_leg', 'x_ham', 'x_rest', 'begin', 'begin_warm', 'ten_swap', 'ten_last', 'ten_ready', 'n5', 'n4', 'n3', 'n2', 'n1',
+  'x_curl', 'x_curl_bare', 'x_row', 'x_wall', 'x_side', 'x_leg', 'x_ham', 'x_rest', 'begin', 'begin_warm', 'ten_swap', 'ten_last', 'ten_ready', 'n5', 'n4', 'n3', 'n2', 'n1',
   'rest', 'swap', 'newpair', 'round', 'extra', 'cool', 'done', 'walk_begin', 'half', 'minute', 'walk_done', 'demo_done', 'skip'];
 const buffers = {};
 let loading = null;

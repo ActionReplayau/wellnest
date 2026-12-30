@@ -34,16 +34,19 @@ function shapes(p) { // everything that moves, in drawing order
 const loop = (attr, a, b) => (a === b ? '' : `<animate attributeName="${attr}" values="${a};${a};${b};${b};${a}" keyTimes="0;.1;.45;.6;1" dur="3.6s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.4 0 .3 1;0 0 1 1;.4 0 .3 1"/>`);
 
 // mode: 'move' (animated), 'from' or 'to' (still)
-export function figure(id, mode = 'move') {
+// gear: what it's done with today, if that isn't the usual thing (null = no weights)
+const PROPS = { chair: '<path d="M88 66V130M88 98H114V130"/>', bench, wall: '<path d="M88 12V130"/>' };
+const PROPS_LEFT = { chair: null, bench: '<path d="M4 65H34M24 65V130"/>', wall: '<path d="M26 12V130"/>' }; // for side leg raises
+export function figure(id, mode = 'move', gear) {
   const x = A[id]; if (!x) return '';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const a = mode === 'to' ? x.to : x.from, b = mode === 'move' && !still ? x.to : a;
   const line = (cls, p, q) => `<polyline class="${cls}" points="${pts(p)}">${loop('points', pts(p), pts(q))}</polyline>`;
   const sa = shapes(a), sb = shapes(b), hands = [a.a, a.a2].map((h, i) => h && [h[1], (i ? b.a2 : b.a)[1]]).filter(Boolean);
-  return `<svg class="fig" viewBox="0 0 120 138" aria-hidden="true"><g class="prop"><path class="floor" d="M8 132H112"/>${x.prop || ''}
+  return `<svg class="fig" viewBox="0 0 120 138" aria-hidden="true"><g class="prop"><path class="floor" d="M8 132H112"/>${(gear && (id === 'leg' ? PROPS_LEFT : ['calf', 'ham'].includes(id) ? PROPS : {})[gear]) || x.prop || ''}
     ${x.tube ? line('tube', [a.a[1], x.tube], [b.a[1], x.tube]) : ''}</g>
     ${sa.map(([c, p], i) => line(c, p, sb[i][1])).join('')}
     <circle class="head" cx="${a.h[0]}" cy="${a.h[1]}" r="10.5">${loop('cx', String(a.h[0]), String(b.h[0]))}${loop('cy', String(a.h[1]), String(b.h[1]))}</circle>
-    ${x.weight ? hands.map(([p, q]) => line('db', [[p[0] - 7, p[1]], [p[0] + 7, p[1]]], [[q[0] - 7, q[1]], [q[0] + 7, q[1]]])).join('') : ''}</svg>`;
+    ${x.weight && gear !== null ? hands.map(([p, q]) => line('db', [[p[0] - 7, p[1]], [p[0] + 7, p[1]]], [[q[0] - 7, q[1]], [q[0] + 7, q[1]]])).join('') : ''}</svg>`;
 }
 export const beforeAfter = (id) => `<div class="figs">${figure(id, 'from')}${figure(id, 'to')}</div>`;
