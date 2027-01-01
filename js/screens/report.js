@@ -3,6 +3,7 @@ import { route, frame, fullTabs } from '../app.js';
 import { esc, icon, avatar, on, toast, today, addDays, fmtDay, daysBetween, avg, hoursText, round1, avgClock, fmtClock, loadingHtml, ageOn } from '../util.js';
 import { state, member, subject, dueTimes, isAdultPrivate } from '../store.js';
 import { loadRange, dayList } from './history.js';
+import { KINDS, kindStats, newestFirst, direction } from '../flares.js';
 import { cycleStats } from '../cycle.js';
 
 let personId = null;
@@ -11,6 +12,40 @@ let custom = null;
 
 const SEV_WORD = (n) => (n <= 3 ? 'mild' : n <= 6 ? 'moderate' : 'severe');
 const range2 = (a, b) => (a === b ? fmtDay(a) : `${fmtDay(a)} to ${fmtDay(b)}`);
+
+const times = (n) => (n === 1 ? 'once' : `${n} times`);
+const top = (items, n = 4) => items.slice(0, n).map(([k, v]) => `${esc(k.toLowerCase())} (${v})`).join(', ');
+const MAX_LOG = 60;
+// Spells for a specialist: a summary of each kind, then the entries themselves
+function spells(list, from, to) {
+  const lines = Object.entries(KINDS).map(([k, v]) => {
+    const st = kindStats(list, k);
+    if (!st.count) return '';
+    const dir = direction(st.list, from, to);
+    const bits = [
+      `${times(st.count)} on ${st.days} of ${daysBetween(from, to) + 1} days.`,
+      st.average != null ? `Average ${st.average}/10, worst ${st.worst}/10.` : '',
+      st.fainted.length ? `Fainted ${times(st.fainted.length)} (${st.fainted.map((r) => fmtDay(r.day)).join(', ')}).` : '',
+      st.nearly ? `Nearly fainted ${times(st.nearly)}.` : '',
+      st.areas.length ? `Where: ${top(st.areas, 6)}.` : '',
+      st.doing.length ? `What was happening: ${top(st.doing)}.` : '',
+      st.time.length ? `Started: ${top(st.time)}.` : '',
+      st.felt.length ? `${k === 'dizzy' ? 'Came with' : 'Described as'}: ${top(st.felt)}.` : '',
+      st.lasted.length ? `Lasted: ${top(st.lasted)}.` : '',
+      st.stopped ? `Had to stop what they were doing ${times(st.stopped)}.` : '',
+      st.helped.length ? `Helped: ${top(st.helped)}.` : '',
+      st.count >= 6 && dir.half >= 7 ? `${dir.early} in the first ${dir.half} days, ${dir.late} in the last ${dir.half}.` : '',
+    ];
+    return `<li><b>${v.many}</b>: ${bits.filter(Boolean).join(' ')}</li>`;
+  }).join('');
+  const log = [...list].sort(newestFirst);
+  const row = (r) => `<li>${fmtDay(r.day)}${r.at_time ? `, ${fmtClock(r.at_time)}` : ''}: <b>${esc(KINDS[r.kind].label.toLowerCase())}</b>${[
+    (r.areas || []).join(', ').toLowerCase(), r.severity ? `${r.severity}/10` : '', r.fainted === 'yes' ? 'fainted' : r.fainted === 'nearly' ? 'nearly fainted' : '',
+    (r.doing || []).join(', ').toLowerCase(), (r.felt || []).join(', ').toLowerCase(), r.lasted ? `lasted: ${r.lasted.toLowerCase()}` : '',
+  ].filter(Boolean).map((x) => `; ${esc(x)}`).join('')}${r.note ? `. Note: “${esc(r.note)}”` : ''}</li>`;
+  return `<h4>Pain and dizzy spells</h4><ul>${lines}</ul><p>Numbers in brackets are how many entries mention it. Only what was logged is counted.</p>
+    <h4>Each spell, newest first</h4><ul>${log.slice(0, MAX_LOG).map(row).join('')}</ul>${log.length > MAX_LOG ? `<p>Plus ${log.length - MAX_LOG} earlier ones, counted above. Choose shorter dates to list them.</p>` : ''}`;
+}
 
 export function buildReport(p, from, to, d) {
   const days = dayList(from, to);
@@ -33,7 +68,10 @@ export function buildReport(p, from, to, d) {
     const where = s.body_area ? ` (${esc(s.body_area.toLowerCase())})` : '';
     return `<li><b>${esc(s.name)}</b>${where}, ${first}${length > 1 ? `, ${length} days` : ''}.${worst != null ? ` Worst ${worst}/10 (${SEV_WORD(worst)}).` : ''} ${trend}${s.note ? ` Note: “${esc(s.note)}”.` : ''}</li>`;
   });
-  out.push(`<h4>Symptoms</h4>${syms.length ? `<ul>${syms.join('')}</ul>` : '<p>No symptoms logged.</p>'}`);
+  if (syms.length || !d.flares.length) out.push(`<h4>Symptoms</h4>${syms.length ? `<ul>${syms.join('')}</ul>` : '<p>No symptoms logged.</p>'}`);
+
+  // pain and dizzy spells
+  if (d.flares.length) out.push(spells(d.flares, from, to));
 
   // medicines
   const medLines = [];
@@ -92,7 +130,7 @@ export function buildReport(p, from, to, d) {
     out.push(`<h4>Eye pressure</h4><ul>${ep.slice(-4).map((x) => `<li>${fmtDay(x.measured_on, { day: 'numeric', month: 'short', year: 'numeric' })}: left ${x.left_mmhg ?? '–'}, right ${x.right_mmhg ?? '–'} mmHg${x.target_mmhg ? ` (target ${x.target_mmhg})` : ''}</li>`).join('')}</ul>`);
   }
 
-  const byOther = [...d.checks, ...d.sleep, ...d.doses].filter((x) => x.logged_by && x.logged_by !== p.id).length;
+  const byOther = [...d.checks, ...d.sleep, ...d.doses, ...d.flares].filter((x) => x.logged_by && x.logged_by !== p.id).length;
   return `<div class="paper" id="paper">
     <div class="row between"><div><div class="pname">Health summary · ${esc(p.display_name)}${age != null ? `, ${age}` : ''}</div>
       <div class="pdate">${fmtDay(from, { day: 'numeric', month: 'long' })} to ${fmtDay(to, { day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
@@ -116,7 +154,7 @@ route('report', async (el, _a, alive) => {
   const { rows } = await import('../store.js');
   d.periodAll = await rows('period_days', (q) => q.eq('member_id', p.id).lte('day', to).gte('day', addDays(to, -400)));
   if (!alive()) return;
-  const nothing = !d.symptoms.length && !d.sleep.length && !d.doses.length && !d.weights.length && !d.period.length && !d.endo.length;
+  const nothing = !d.symptoms.length && !d.sleep.length && !d.doses.length && !d.weights.length && !d.period.length && !d.endo.length && !d.flares.length;
   el.innerHTML = frame({ heroH: 260, tabs: fullTabs() ? 'history' : 'report', body: `${head}
     ${nothing && p.id !== state.me.id && isAdultPrivate(p) ? `<div class="card mt16 empty">${icon('lock')}<br>${esc(p.display_name)} is 16 or over. The report only includes what they've shared. They can make a full report on their own login.</div>` : ''}
     ${buildReport(p, from, to, d)}

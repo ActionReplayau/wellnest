@@ -2,13 +2,14 @@
 import { route, frame, fullTabs } from '../app.js';
 import { esc, icon, avatar, on, today, addDays, fmtDay, avg, hoursText, loadingHtml, avgClock, fmtClock, round1, sevClass, daysBetween } from '../util.js';
 import { state, member, subject, rows, dueTimes, isAdultPrivate } from '../store.js';
+import { KINDS, kindStats } from '../flares.js';
 import { lineChart, barChart } from '../charts.js';
 
 let range = 14;
 let personId = null;
 
 export async function loadRange(pid, from, to) {
-  const [symptoms, checks, sleep, meds, doses, weights, period, endo, pressure] = await Promise.all([
+  const [symptoms, checks, sleep, meds, doses, weights, period, endo, pressure, flares] = await Promise.all([
     rows('symptoms', (q) => q.eq('member_id', pid).lte('started_on', to).or(`ended_on.is.null,ended_on.gte.${from}`).order('started_on')),
     rows('symptom_checks', (q) => q.eq('member_id', pid).gte('day', from).lte('day', to).order('day')),
     rows('sleep_logs', (q) => q.eq('member_id', pid).gte('night_of', from).lte('night_of', to).order('night_of')),
@@ -18,8 +19,9 @@ export async function loadRange(pid, from, to) {
     rows('period_days', (q) => q.eq('member_id', pid).gte('day', from).lte('day', to).order('day')),
     rows('endo_logs', (q) => q.eq('member_id', pid).gte('day', from).lte('day', to).order('day')),
     rows('eye_pressure', (q) => q.eq('member_id', pid).lte('measured_on', to).order('measured_on')),
+    'flares_on' in state.me ? rows('flares', (q) => q.eq('member_id', pid).gte('day', from).lte('day', to).order('day')) : [],
   ]);
-  return { symptoms, checks, sleep, meds, doses, weights, period, endo, pressure };
+  return { symptoms, checks, sleep, meds, doses, weights, period, endo, pressure, flares };
 }
 
 export const dayList = (from, to) => { const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; };
@@ -106,6 +108,14 @@ route('history', async (el, _a, alive) => {
     parts.push(`<div class="section-label">Weight</div><div class="card"><div class="row between"><div class="h2">Weight</div>
       <span class="muted small" style="font-weight:700">${v[v.length - 1]} kg</span></div>
       ${lineChart(days, vals, { min: Math.floor(Math.min(...v) - 2), max: Math.ceil(Math.max(...v) + 2), unit: '' })}</div>`);
+  }
+
+  // pain and dizzy spells
+  if (d.flares.length) {
+    parts.push(`<div class="section-label">Pain and dizzy spells</div><div class="card">${Object.entries(KINDS).map(([k, v]) => {
+      const st = kindStats(d.flares, k);
+      return st.count ? `<div class="medrow"><div class="grow"><b>${v.many}</b><span>${st.count} time${st.count === 1 ? '' : 's'} on ${st.days} day${st.days === 1 ? '' : 's'}</span></div>${st.worst ? `<span class="sev ${sevClass(st.worst)}">Worst ${st.worst}/10</span>` : ''}</div>` : '';
+    }).join('')}</div>`);
   }
 
   // period
