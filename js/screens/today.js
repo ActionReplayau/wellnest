@@ -156,9 +156,10 @@ function symCard(s, x, d, t, i) {
     ${isNew ? '' : `<div class="status-row">${Object.entries(TREND).map(([k, [ic, label]]) =>
       `<button class="sbtn ${k} ${todays?.trend === k ? 'on' : ''}" data-act="trend" data-id="${x.id}" data-t="${k}">${icon(ic)}${label}</button>`).join('')}</div>`}
     <div class="row between mt8" style="min-height:26px">
-      <div class="by">${by ? `${avatar(by, 18)} Noted by ${esc(by.display_name)}` : x.note ? esc(x.note) : ''}</div>
+      <div class="by grow">${by ? `${avatar(by, 18)} Noted by ${esc(by.display_name)}` : x.note ? esc(x.note) : ''}</div>
       ${isAdultPrivate(s) ? shareChip('symptoms', x.id, x.shared) : ''}
       ${isNew ? `<button class="chip" data-act="trend" data-id="${x.id}" data-t="gone">${icon('check')} Gone</button>` : ''}
+      <button class="chip" data-act="edit" data-id="${x.id}" aria-label="Edit ${esc(x.name)}">${icon('edit')} Edit</button>
     </div></div>`;
 }
 
@@ -329,7 +330,10 @@ function wire(el, s, t, d) {
       const k = b.dataset.t;
       const todays = d.checks.find((c) => c.symptom_id === x.id && c.day === t);
       const prev = sevBefore(d.checks, x.id, t) ?? todays?.severity ?? 5;
-      const sev = k === 'better' ? Math.max(1, prev - 1) : k === 'worse' ? Math.min(10, prev + 1) : prev;
+      // Keep a number already picked for today if it fits the button, otherwise move one step from yesterday
+      const now = todays?.severity;
+      const fits = now != null && (k === 'better' ? now < prev : k === 'worse' ? now > prev : k === 'gone');
+      const sev = fits ? now : k === 'better' ? Math.max(1, prev - 1) : k === 'worse' ? Math.min(10, prev + 1) : prev;
       try {
         await upsert('symptom_checks', { symptom_id: x.id, member_id: s.id, day: t, severity: x.started_on === t ? (todays?.severity ?? prev) : sev, trend: x.started_on === t && k !== 'gone' ? 'new' : k, shared: x.shared }, 'symptom_id,day');
         if (k === 'gone') await update('symptoms', x.id, { ended_on: t });
@@ -347,17 +351,8 @@ function wire(el, s, t, d) {
         redraw();
       } catch (e) { toast(e.message); }
     },
-    sev: (b) => {
-      const x = d.symptoms.find((y) => y.id === b.dataset.id);
-      const todays = d.checks.find((c) => c.symptom_id === x.id && c.day === t);
-      pickSeverity(x.name, todays?.severity ?? sevBefore(d.checks, x.id, t) ?? 5, async (n) => {
-        await upsert('symptom_checks', { symptom_id: x.id, member_id: s.id, day: t, severity: n, trend: todays?.trend || (x.started_on === t ? 'new' : 'same'), shared: x.shared }, 'symptom_id,day');
-        redraw();
-      }, async () => {
-        if (!(await confirmBox('Delete this symptom?', `${x.name} and its history will be removed.`, 'Delete', true))) return;
-        await remove('symptoms', x.id); redraw();
-      });
-    },
+    sev: (b) => editSymptom(s, t, d, b.dataset.id, redraw),
+    edit: (b) => editSymptom(s, t, d, b.dataset.id, redraw),
     share: async (b) => {
       const table = b.dataset.table, id = b.dataset.id;
       const was = b.classList.contains('on');
@@ -406,84 +401,131 @@ function wire(el, s, t, d) {
   });
 }
 
-// ---------- severity picker ----------
-export function pickSeverity(title, current, onSave, onDelete) {
-  let n = current;
-  const sh = sheet(`<div class="sheet-head"><div class="h2">How bad is ${esc(title.toLowerCase())}?</div><button class="xbtn" data-close>${icon('x')}</button></div>
-    <div class="muted mt4" id="sevword" style="font-weight:700">${n} · ${SEV_WORDS[n]}</div>
-    <div class="scale" id="scale">${Array.from({ length: 10 }, (_, i) => `<button data-n="${i + 1}" style="background:${sevColour(i + 1)}" class="${i + 1 === n ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
-    <button class="btn mt20" data-save>Save</button>
-    ${onDelete ? `<button class="btn ghost mt12" data-del>${icon('trash')} Delete this symptom</button>` : ''}`);
-  sh.el.querySelector('#scale').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-n]'); if (!b) return;
-    n = +b.dataset.n; sh.el.querySelectorAll('#scale button').forEach((x) => x.classList.toggle('on', x === b));
-    sh.el.querySelector('#sevword').textContent = `${n} · ${SEV_WORDS[n]}`;
-  });
-  sh.el.querySelector('[data-save]').addEventListener('click', async () => { try { await onSave(n); sh.close(); } catch (e) { toast(e.message); } });
-  sh.el.querySelector('[data-del]')?.addEventListener('click', async () => { sh.close(); try { await onDelete(); } catch (e) { toast(e.message); } });
-}
-
-// ---------- add a new symptom ----------
+// ---------- add or edit a symptom ----------
 const KINDS = ['Headache', 'Ache', 'Sharp pain', 'Sore', 'Stiff', 'Itchy', 'Rash', 'Swelling', 'Cough', 'Sore throat', 'Blocked nose', 'Feeling sick', 'Tummy ache', 'Tired', 'Dizzy'];
-function addSymptom(s, t, spot, done) {
-  let sev = 4, started = t, area = spot?.area || '';
+const addSymptom = (s, t, spot, done) => symptomSheet(s, t, { spot, done });
+const editSymptom = (s, t, d, id, done) => {
+  const x = d.symptoms.find((y) => y.id === id);
+  symptomSheet(s, t, { x, checks: d.checks.filter((c) => c.symptom_id === id), done });
+};
+
+// x is the symptom being edited, or nothing when adding a new one
+function symptomSheet(s, t, { spot = null, x = null, checks = [], done }) {
+  const todays = checks.find((c) => c.day === t);
+  const prev = x ? sevBefore(checks, x.id, t) : null;
+  const firstDay = checks[0]?.day || t;   // it can't have started after it was first logged
+  let sev = x ? todays?.severity ?? prev ?? 5 : 4;
+  let sevPicked = false, started = x ? x.started_on : t;
+  if (x && x.body_x != null) spot = { x: +x.body_x, y: +x.body_y, side: x.body_side || 'front' };
+  let mapSide = spot?.side || 'front';
   const adult = isAdultPrivate(s);
-  let shared = shareDefault(s, 'symptoms') || !adult;
-  const sh = sheet(`<div class="sheet-head"><div><div class="eyebrow muted">${s.id === state.me.id ? '' : `Logging for ${esc(s.display_name)}`}</div><div class="h2">New symptom</div></div><button class="xbtn" data-close>${icon('x')}</button></div>
-    <label class="field"><span>What is it?</span><input class="input" id="nm" placeholder="e.g. Headache" autocomplete="off"></label>
-    <div class="chips mt8" id="kinds">${KINDS.map((k) => `<button class="chip" data-k="${k}">${k}</button>`).join('')}</div>
-    <label class="field"><span>Where${spot ? ` · ${spot.side} view` : ''}</span><input class="input" id="where" value="${esc(area)}" placeholder="e.g. Left knee" autocomplete="off"></label>
+  let shared = x ? x.shared : shareDefault(s, 'symptoms') || !adult;
+  const quickDays = [[t, 'Today'], [addDays(t, -1), 'Yesterday']];
+  const otherDay = !quickDays.some(([day]) => day === started);
+  const sevField = `<div class="field"><span>${x ? 'How bad today?' : 'How bad?'} <b id="sevw" style="color:var(--text)">${sev} · ${SEV_WORDS[sev]}</b></span>
+      <div class="scale" id="scale">${Array.from({ length: 10 }, (_, i) => `<button data-n="${i + 1}" style="background:${sevColour(i + 1)}" class="${i + 1 === sev ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
+      ${prev != null ? `<div class="muted small mt8">Last time it was ${prev}/10</div>` : ''}</div>`;
+  const sh = sheet(`<div class="sheet-head"><div><div class="eyebrow muted">${s.id === state.me.id ? '' : `Logging for ${esc(s.display_name)}`}</div><div class="h2">${x ? 'Edit symptom' : 'New symptom'}</div></div><button class="xbtn" data-close aria-label="Close">${icon('x')}</button></div>
+    ${x ? sevField : ''}
+    <label class="field"><span>What is it?</span><input class="input" id="nm" value="${esc(x?.name || '')}" placeholder="e.g. Headache" autocomplete="off"></label>
+    ${x ? '' : `<div class="chips mt8" id="kinds">${KINDS.map((k) => `<button class="chip" data-k="${k}">${k}</button>`).join('')}</div>`}
+    <label class="field"><span>Where${spot && !x ? ` · ${spot.side} view` : ''}</span><input class="input" id="where" value="${esc(x ? x.body_area || '' : spot?.area || '')}" placeholder="e.g. Left knee" autocomplete="off"></label>
     <div class="suggest" id="sugg"></div>
-    <div class="field"><span>How bad? <b id="sevw" style="color:var(--text)">${sev} · ${SEV_WORDS[sev]}</b></span>
-      <div class="scale" id="scale">${Array.from({ length: 10 }, (_, i) => `<button data-n="${i + 1}" style="background:${sevColour(i + 1)}" class="${i + 1 === sev ? 'on' : ''}">${i + 1}</button>`).join('')}</div></div>
+    ${x ? `<button class="chip mt8" id="mapbtn">${icon('body')} <span>${spot ? 'Move the dot on the body' : 'Show it on the body'}</span></button><div id="map"></div>` : ''}
+    ${x ? '' : sevField}
     <div class="field"><span>Started</span><div class="chips" id="when">
-      <button class="chip sel" data-d="${t}">Today</button><button class="chip" data-d="${addDays(t, -1)}">Yesterday</button>
-      <label class="chip" style="position:relative">${icon('cal')} <span id="pickedDay">Pick a day</span><input type="date" id="day" max="${t}" style="position:absolute;inset:0;opacity:0"></label></div></div>
-    <label class="field"><span>Note (optional)</span><input class="input" id="note" placeholder="e.g. after gardening"></label>
+      ${quickDays.map(([day, label]) => `<button class="chip ${day === started ? 'sel' : ''}" data-d="${day}">${label}</button>`).join('')}
+      <label class="chip ${otherDay ? 'sel' : ''}" style="position:relative">${icon('cal')} <span id="pickedDay">${otherDay ? fmtDay(started) : 'Pick a day'}</span><input type="date" id="day" max="${firstDay}" value="${otherDay ? started : ''}" style="position:absolute;inset:0;opacity:0"></label></div></div>
+    <label class="field"><span>Note (optional)</span><input class="input" id="note" value="${esc(x?.note || '')}" placeholder="e.g. after gardening"></label>
     ${adult ? `<div class="row between mt16"><div><b>Share with family</b><div class="muted small">Otherwise only you can see it</div></div><button class="toggle ${shared ? 'on' : ''}" id="shr" aria-label="Share with family"></button></div>` : ''}
     <div class="err mt12" id="err"></div>
-    <button class="btn mt8" id="save">Add symptom</button>`);
+    <button class="btn mt8" id="save">${x ? 'Save changes' : 'Add symptom'}</button>
+    ${x ? `<button class="btn ghost mt12" id="del">${icon('trash')} Delete this symptom</button>` : ''}`);
   const $ = (q) => sh.el.querySelector(q);
-  const showSugg = () => {
-    const list = suggestParts($('#where').value).filter((x) => x.toLowerCase() !== $('#where').value.toLowerCase());
-    $('#sugg').innerHTML = list.map((x) => `<button class="chip" data-p="${esc(x)}">${esc(x)}</button>`).join('');
+
+  // the body, for placing or moving the dot while editing
+  const drawMap = () => {
+    $('#map').innerHTML = `<div class="muted small mt12">Tap the body where it is.</div><div class="bodywrap">
+      <div class="side-badge"><div data-s="front" class="${mapSide === 'front' ? 'on' : ''}">Front</div><div data-s="back" class="${mapSide === 'back' ? 'on' : ''}">Back</div></div>
+      <div class="figure ${mapSide}"><div class="glow"></div><div class="fill"></div>
+        ${spot && spot.side === mapSide ? `<div class="spot ${sevClass(sev)}" style="left:${spot.x}%;top:${spot.y}%"></div>` : ''}</div></div>
+      ${spot ? `<div class="center"><button class="chip" data-nodot>${icon('x')} Take the dot off</button></div>` : ''}`;
   };
-  $('#where').addEventListener('input', showSugg);
-  $('#sugg').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) { $('#where').value = b.dataset.p; $('#sugg').innerHTML = ''; } });
-  $('#kinds').addEventListener('click', (e) => {
+  $('#mapbtn')?.addEventListener('click', () => { if ($('#map').innerHTML) $('#map').innerHTML = ''; else drawMap(); });
+  $('#map')?.addEventListener('click', (e) => {
+    const sideBtn = e.target.closest('[data-s]'), fig = e.target.closest('.figure');
+    if (sideBtn) mapSide = sideBtn.dataset.s;
+    else if (e.target.closest('[data-nodot]')) spot = null;
+    else if (fig) {
+      const r = fig.getBoundingClientRect();
+      spot = { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100, side: mapSide };
+      $('#where').value = regionAt(spot.x, spot.y, mapSide); $('#sugg').innerHTML = '';
+    } else return;
+    drawMap();
+  });
+  // a new place typed in: show the dot so it can be moved to match
+  const whereChanged = () => { if (x && spot && !$('#map').innerHTML && $('#where').value.trim() !== (x.body_area || '')) drawMap(); };
+
+  const showSugg = () => {
+    const list = suggestParts($('#where').value).filter((p) => p.toLowerCase() !== $('#where').value.toLowerCase());
+    $('#sugg').innerHTML = list.map((p) => `<button class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+  };
+  $('#where').addEventListener('input', () => { showSugg(); whereChanged(); });
+  $('#sugg').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) { $('#where').value = b.dataset.p; $('#sugg').innerHTML = ''; whereChanged(); } });
+  $('#kinds')?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-k]'); if (!b) return;
     $('#nm').value = b.dataset.k;
-    sh.el.querySelectorAll('#kinds .chip').forEach((x) => x.classList.toggle('sel', x === b));
+    sh.el.querySelectorAll('#kinds .chip').forEach((c) => c.classList.toggle('sel', c === b));
   });
   $('#scale').addEventListener('click', (e) => {
     const b = e.target.closest('[data-n]'); if (!b) return;
-    sev = +b.dataset.n; sh.el.querySelectorAll('#scale button').forEach((x) => x.classList.toggle('on', x === b));
+    sev = +b.dataset.n; sevPicked = true; sh.el.querySelectorAll('#scale button').forEach((c) => c.classList.toggle('on', c === b));
     $('#sevw').textContent = `${sev} · ${SEV_WORDS[sev]}`;
   });
   $('#when').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]'); if (!b) return;
-    started = b.dataset.d; sh.el.querySelectorAll('#when .chip').forEach((x) => x.classList.toggle('sel', x === b));
+    started = b.dataset.d; sh.el.querySelectorAll('#when .chip').forEach((c) => c.classList.toggle('sel', c === b));
     $('#pickedDay').textContent = 'Pick a day';
   });
   $('#day').addEventListener('change', (e) => {
     if (!e.target.value) return;
-    started = e.target.value; sh.el.querySelectorAll('#when .chip').forEach((x) => x.classList.toggle('sel', x.contains(e.target)));
+    started = e.target.value; sh.el.querySelectorAll('#when .chip').forEach((c) => c.classList.toggle('sel', c.contains(e.target)));
     $('#pickedDay').textContent = fmtDay(started);
   });
   $('#shr')?.addEventListener('click', (e) => { shared = !shared; e.currentTarget.classList.toggle('on', shared); });
+
+  const saveEdit = async (fields) => {
+    await update('symptoms', x.id, { ...fields, kind: fields.name === x.name ? x.kind : fields.name });
+    if (shared !== x.shared) for (const c of checks) await update('symptom_checks', c.id, { shared });
+    // Only counts as today's check-in if a number was tapped
+    if (sevPicked) {
+      const trend = started === t ? 'new' : prev == null ? todays?.trend || 'same' : sev < prev ? 'better' : sev > prev ? 'worse' : 'same';
+      await upsert('symptom_checks', { symptom_id: x.id, member_id: s.id, day: t, severity: sev, trend, shared }, 'symptom_id,day');
+    }
+  };
   $('#save').addEventListener('click', async () => {
     const name = $('#nm').value.trim();
     if (!name) { $('#err').textContent = 'Say what it is, for example "Headache".'; return; }
+    if (started > t) { $('#err').textContent = 'The start day can\'t be in the future.'; return; }
+    if (x && started !== x.started_on && started > firstDay) { $('#err').textContent = `You first logged this on ${fmtDay(firstDay)}, so it can't have started after that.`; return; }
     $('#save').disabled = true;
+    const fields = {
+      name: name[0].toUpperCase() + name.slice(1), body_area: $('#where').value.trim() || null,
+      body_side: spot?.side || null, body_x: spot ? Math.round(spot.x * 100) / 100 : null, body_y: spot ? Math.round(spot.y * 100) / 100 : null,
+      started_on: started, note: $('#note').value.trim() || null, shared,
+    };
     try {
-      const sym = await insert('symptoms', {
-        member_id: s.id, name: name[0].toUpperCase() + name.slice(1), kind: name, body_area: $('#where').value.trim() || null,
-        body_side: spot?.side || null, body_x: spot ? Math.round(spot.x * 100) / 100 : null, body_y: spot ? Math.round(spot.y * 100) / 100 : null,
-        started_on: started, note: $('#note').value.trim() || null, shared,
-      });
-      await insert('symptom_checks', { symptom_id: sym.id, member_id: s.id, day: t, severity: sev, trend: 'new', shared });
-      sh.close(); toast('Symptom added'); done();
+      if (x) await saveEdit(fields);
+      else {
+        const sym = await insert('symptoms', { member_id: s.id, kind: name, ...fields });
+        await insert('symptom_checks', { symptom_id: sym.id, member_id: s.id, day: t, severity: sev, trend: 'new', shared });
+      }
+      sh.close(); toast(x ? 'Changes saved' : 'Symptom added'); done();
     } catch (e) { $('#err').textContent = e.message; $('#save').disabled = false; }
   });
-  setTimeout(() => (spot ? $('#nm') : $('#nm')).focus(), 250);
+  $('#del')?.addEventListener('click', async () => {
+    if (!(await confirmBox('Delete this symptom?', `${x.name} and its history will be removed.`, 'Delete', true))) return;
+    try { await remove('symptoms', x.id); sh.close(); done(); } catch (e) { toast(e.message); }
+  });
+  if (!x) setTimeout(() => $('#nm').focus(), 250);
 }
