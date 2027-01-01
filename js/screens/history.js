@@ -112,7 +112,7 @@ route('history', async (el, _a, alive) => {
 
   // pain and dizzy spells
   if (d.flares.length) {
-    parts.push(`<div class="section-label">Pain and dizzy spells</div><div class="card">${Object.entries(KINDS).map(([k, v]) => {
+    parts.push(`<div class="section-label">HSD tracker</div><div class="card">${Object.entries(KINDS).map(([k, v]) => {
       const st = kindStats(d.flares, k);
       return st.count ? `<div class="medrow"><div class="grow"><b>${v.many}</b><span>${st.count} time${st.count === 1 ? '' : 's'} on ${st.days} day${st.days === 1 ? '' : 's'}</span></div>${st.worst ? `<span class="sev ${sevClass(st.worst)}">Worst ${st.worst}/10</span>` : ''}</div>` : '';
     }).join('')}</div>`);
