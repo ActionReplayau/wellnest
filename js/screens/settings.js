@@ -217,7 +217,7 @@ route('trackers', (el) => {
       ${t('period_on', 't-pink', 'flower', 'Period tracker', 'Flow, predictions, cycle phases')}
       ${t('eyes_on', 't-indigo', 'eye', 'Glaucoma & eye drops', 'Drops per eye, pressure, warnings')}
       ${t('endo_on', 't-rose', 'pulse', 'Endo tracker', 'Pelvic pain, flares and patterns')}
-      ${'flares_on' in me ? t('flares_on', 't-rose', 'zap', 'Pain and dizzy spells', 'Each one, with patterns for a specialist') : ''}
+      ${'flares_on' in me ? t('flares_on', 't-rose', 'zap', 'HSD tracker', 'Pain, dizzy spells, slipped joints') : ''}
       ${'workouts_on' in me ? t('workouts_on', 't-green', 'dumbbell', 'Workouts', 'Guided sessions, alone or together') : ''}
       ${'meals_on' in me ? t('meals_on', 't-amber', 'fork', 'Meals and shopping', 'Weekly menu, recipes and shopping list') : ''}
       ${'routine_on' in me && amParent() ? t('routine_on', 't-violet', 'list', 'Monday checklist and reviews', 'Weekly routine, private wellbeing check-ins') : ''}
@@ -227,7 +227,7 @@ route('trackers', (el) => {
         <button class="chip ${me.ovaries_removed ? 'sel' : ''}" data-act="body" data-v="ovaries">Ovaries removed</button></div>
         ${me.uterus_removed ? '<p class="muted small mt8">We\'ll hide period flow and estimate your cycle from symptoms instead.</p>' : ''}</div>` : ''}
     </div>
-    ${'flares_on' in me && loggable().length > 1 ? `<div class="section-label">Pain and dizzy spells for the kids</div><div class="card">${loggable().filter((m) => m.id !== me.id).map((m) =>
+    ${'flares_on' in me && loggable().length > 1 ? `<div class="section-label">HSD tracker for the kids</div><div class="card">${loggable().filter((m) => m.id !== me.id).map((m) =>
       `<div class="trk">${avatar(m, 42)}<div class="grow"><b>${esc(m.display_name)}</b><span>Shows on their Today screen</span></div>${toggle(m.flares_on, 'kidflip', `data-id="${m.id}" aria-label="${esc(m.display_name)}"`)}</div>`).join('')}</div>
       <p class="muted small mt8">Anyone 16 or over turns it on from their own login.</p>` : ''}
     ${me.routine_on ? '<a class="btn ghost mt16" href="#/monday">Open the Monday checklist</a>' : ''}
@@ -248,7 +248,7 @@ route('trackers', (el) => {
 // =====================================================================
 // Privacy (16+)
 // =====================================================================
-const AREAS = [['symptoms', 'Symptoms'], ['meds', 'Medications'], ['sleep', 'Sleep'], ['weight', 'Weight'], ['period', 'Period'], ['endo', 'Endo tracker'], ['flares', 'Pain and dizzy spells'], ['eyes', 'Eye care'], ['workouts', 'Workouts']];
+const AREAS = [['symptoms', 'Symptoms'], ['meds', 'Medications'], ['sleep', 'Sleep'], ['weight', 'Weight'], ['period', 'Period'], ['endo', 'Endo tracker'], ['flares', 'HSD tracker'], ['eyes', 'Eye care'], ['workouts', 'Workouts']];
 const TABLES = { symptoms: ['symptoms', 'symptom_checks'], meds: ['medications', 'medication_doses'], sleep: ['sleep_logs'], weight: ['weight_logs'], period: ['period_days'], endo: ['endo_logs'], flares: ['flares'], eyes: ['eye_pressure'], workouts: ['workout_sessions'] };
 route('privacy', (el) => {
   const me = state.me;

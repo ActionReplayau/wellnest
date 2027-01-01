@@ -277,7 +277,7 @@ function trackerCards(s, d) {
   const cards = [];
   if (s.period_on && !s.uterus_removed) cards.push(['period', 't-pink', 'flower', 'Period tracker', d.period ? `Today: ${d.period.flow || 'logged'}` : 'Tap to log today']);
   if (s.endo_on) cards.push(['endo', 't-rose', 'pulse', 'Endo tracker', d.endo ? `Pelvic pain today: ${d.endo.pelvic_pain ?? '–'}/10` : 'Tap to log today']);
-  if (s.flares_on) cards.push(['flares', 't-rose', 'zap', 'Pain and dizzy spells', 'Tap to log one']);
+  if (s.flares_on) cards.push(['flares', 't-rose', 'zap', 'HSD tracker', 'Pain, dizzy spells, slipped joints']);
   if (s.eyes_on) cards.push(['eyes', 't-teal', 'eye', 'Eye care', 'Drops and eye pressure']);
   if (s.workouts_on) cards.push(['workouts', 't-green', 'dumbbell', 'Workouts', 'Today\'s plan and guided sessions']);
   if (state.me.meals_on) cards.push(['meals', 't-amber', 'fork', 'Meals and shopping', 'This week\'s menu and shopping list']);

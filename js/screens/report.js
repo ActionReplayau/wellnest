@@ -43,7 +43,7 @@ function spells(list, from, to) {
     (r.areas || []).join(', ').toLowerCase(), r.severity ? `${r.severity}/10` : '', r.fainted === 'yes' ? 'fainted' : r.fainted === 'nearly' ? 'nearly fainted' : '',
     (r.doing || []).join(', ').toLowerCase(), (r.felt || []).join(', ').toLowerCase(), r.lasted ? `lasted: ${r.lasted.toLowerCase()}` : '',
   ].filter(Boolean).map((x) => `; ${esc(x)}`).join('')}${r.note ? `. Note: “${esc(r.note)}”` : ''}</li>`;
-  return `<h4>Pain and dizzy spells</h4><ul>${lines}</ul><p>Numbers in brackets are how many entries mention it. Only what was logged is counted.</p>
+  return `<h4>HSD symptoms</h4><ul>${lines}</ul><p>Numbers in brackets are how many entries mention it. Only what was logged is counted.</p>
     <h4>Each spell, newest first</h4><ul>${log.slice(0, MAX_LOG).map(row).join('')}</ul>${log.length > MAX_LOG ? `<p>Plus ${log.length - MAX_LOG} earlier ones, counted above. Choose shorter dates to list them.</p>` : ''}`;
 }
 

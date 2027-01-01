@@ -24,7 +24,7 @@ function entry(r) {
 
 route('flares', async (el, _a, alive) => {
   const s = subject(), t = today(), mine = s.id === state.me.id;
-  const head = `${backBar('', 'today')}<div class="on-hero"><div class="eyebrow">${mine ? '' : 'Logging for '}${esc(s.display_name)}</div><div class="h1 mt4">Pain and dizzy spells</div><p class="lead mt4">Log each one when it happens, or later on.</p></div>`;
+  const head = `${backBar('', 'today')}<div class="on-hero"><div class="eyebrow">${mine ? '' : 'Logging for '}${esc(s.display_name)}</div><div class="h1 mt4">HSD tracker</div><p class="lead mt4">Log pain, dizzy spells and slipped joints as they happen, or later on.</p></div>`;
   el.innerHTML = frame({ heroH: 270, body: head + loadingHtml });
   const list = (await rows('flares', (q) => q.eq('member_id', s.id).gte('day', addDays(t, -90)).order('day', { ascending: false }))).sort(newestFirst);
   if (!alive()) return;
